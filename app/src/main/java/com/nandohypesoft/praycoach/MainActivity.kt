@@ -4,44 +4,137 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.nandohypesoft.praycoach.servicos.GerenciadorNotificacoes
+import com.nandohypesoft.praycoach.ui.ProvedorViewModels
+import com.nandohypesoft.praycoach.ui.dashboard.DashboardViewModel
+import com.nandohypesoft.praycoach.ui.dashboard.TelaDashboard
+import com.nandohypesoft.praycoach.ui.onboarding.OnboardingViewModel
+import com.nandohypesoft.praycoach.ui.onboarding.TelaOnboarding
+import com.nandohypesoft.praycoach.ui.sessao.SessaoOracaoViewModel
+import com.nandohypesoft.praycoach.ui.sessao.TelaSessaoOracao
+import com.nandohypesoft.praycoach.ui.temas.TelaGerenciadorTemas
+import com.nandohypesoft.praycoach.ui.temas.TemasViewModel
 import com.nandohypesoft.praycoach.ui.theme.PrayCoachTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
+/**
+ * Activity principal do aplicativo Pray Coach.
+ * Gerencia a navegação entre Onboarding, Dashboard, Sessão de Oração Focada e Gerenciador de Temas.
+ */
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        val app = application as PrayCoachApplication
+        val repositorio = app.repositorioOracao
+        val factory = ProvedorViewModels(repositorio)
+
+        val abrirModoFocoDireto = intent.getBooleanExtra("ABRIR_MODO_FOCO", false)
+
         setContent {
             PrayCoachTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    var carregandoPerfil by remember { mutableStateOf(true) }
+                    var onboardingConcluido by remember { mutableStateOf(false) }
+
+                    LaunchedEffect(Unit) {
+                        withContext(Dispatchers.IO) {
+                            val perfil = repositorio.obterPerfilDireto()
+                            if (perfil != null && perfil.onboardingConcluido) {
+                                onboardingConcluido = true
+                                // Garante agendamento dos alarmes de oração
+                                GerenciadorNotificacoes.agendarAlarmesDeOracao(
+                                    this@MainActivity,
+                                    perfil.horariosAgendados,
+                                    perfil.tempoPorSessaoMinutos
+                                )
+                            } else {
+                                onboardingConcluido = false
+                            }
+                        }
+                        carregandoPerfil = false
+                    }
+
+                    if (carregandoPerfil) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    } else {
+                        val navController = rememberNavController()
+                        val destinoInicial = when {
+                            abrirModoFocoDireto -> "sessao"
+                            !onboardingConcluido -> "onboarding"
+                            else -> "dashboard"
+                        }
+
+                        NavHost(
+                            navController = navController,
+                            startDestination = destinoInicial
+                        ) {
+                            composable("onboarding") {
+                                val onboardingViewModel: OnboardingViewModel = viewModel(factory = factory)
+                                TelaOnboarding(
+                                    viewModel = onboardingViewModel,
+                                    aoConcluirOnboarding = {
+                                        navController.navigate("dashboard") {
+                                            popUpTo("onboarding") { inclusive = true }
+                                        }
+                                    }
+                                )
+                            }
+
+                            composable("dashboard") {
+                                val dashboardViewModel: DashboardViewModel = viewModel(factory = factory)
+                                TelaDashboard(
+                                    viewModel = dashboardViewModel,
+                                    aoIniciarSessao = { navController.navigate("sessao") },
+                                    aoAbrirGerenciadorTemas = { navController.navigate("temas") },
+                                    aoAbrirConfiguracoes = { navController.navigate("onboarding") }
+                                )
+                            }
+
+                            composable("sessao") {
+                                val sessaoViewModel: SessaoOracaoViewModel = viewModel(factory = factory)
+                                TelaSessaoOracao(
+                                    viewModel = sessaoViewModel,
+                                    aoVoltar = { navController.popBackStack() }
+                                )
+                            }
+
+                            composable("temas") {
+                                val temasViewModel: TemasViewModel = viewModel(factory = factory)
+                                TelaGerenciadorTemas(
+                                    viewModel = temasViewModel,
+                                    aoVoltar = { navController.popBackStack() }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    PrayCoachTheme {
-        Greeting("Android")
     }
 }
