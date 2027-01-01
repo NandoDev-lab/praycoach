@@ -1,0 +1,20 @@
+package com.nandohypesoft.praycoach.dados.modelo
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+/**
+ * Entidade que armazena o perfil e as preferências de oração do usuário.
+ */
+@Entity(tableName = "perfil_usuario")
+data class PerfilUsuario(
+    @PrimaryKey
+    val id: Int = 1,
+    val nome: String = "",
+    val objetivoMinutosDiarios: Int = 30,
+    val frequenciaDiaria: Int = 3,
+    val tempoPorSessaoMinutos: Int = 10,
+    val horariosAgendados: String = "05:00,12:30,19:30",
+    val respostasQuestionario: String = "",
+    val onboardingConcluido: Boolean = false
+)
