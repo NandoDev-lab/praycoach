@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Pray Coach</string>
+    <string name="descricao_servico_acessibilidade">Permite ao Pray Coach detectar a abertura de outros aplicativos durante a sessão de oração e manter a tela de foco ativa.</string>
+</resources>
