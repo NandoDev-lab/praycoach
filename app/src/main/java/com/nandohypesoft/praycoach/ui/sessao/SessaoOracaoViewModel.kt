@@ -40,7 +40,7 @@ val TEMAS_PADRAO_FALLBACK = listOf(
 )
 
 /**
- * Estado da tela de Sessão de Oração Focada com Temas Divididos por Cores e Áudio Persistido.
+ * Estado da tela de Sessão de Oração Focada com Trava Estrita de Horário Agendado.
  */
 data class EstadoSessaoOracao(
     val duracaoMinutos: Int = 15,
@@ -56,6 +56,7 @@ data class EstadoSessaoOracao(
     val musicaFundoAtiva: Boolean = false,
     val nomeMusicaSelecionada: String = "",
     val proximoHorarioValidoStr: String = "",
+    val modoTesteLiberado: Boolean = false,
     val mensagemBloqueioForaHorario: String? = null,
     val observacoes: String = ""
 ) {
@@ -76,7 +77,7 @@ data class EstadoSessaoOracao(
 }
 
 /**
- * ViewModel que controla a sessão de oração, persistência de música e horários permitidos.
+ * ViewModel que controla a sessão de oração e trava estrita de horários.
  */
 class SessaoOracaoViewModel(
     private val repositorioOracao: RepositorioOracao
@@ -104,9 +105,9 @@ class SessaoOracaoViewModel(
                 perfil?.tempoPorSessaoMinutos ?: 15
             }
             val horarios = perfil?.horariosAgendados ?: "05:00,12:30,19:30"
+            val teste = perfil?.modoTesteLiberado ?: false
 
             if (perfil != null && perfil.uriMusicaCustomizada.isNotBlank()) {
-                // Carrega a música de fundo salva no banco
                 _estadoUi.update { estado ->
                     estado.copy(nomeMusicaSelecionada = perfil.nomeMusicaCustomizada)
                 }
@@ -130,6 +131,7 @@ class SessaoOracaoViewModel(
                         segmentosTemas = segmentos,
                         temaAtualEmExecucao = temaAtual,
                         horariosAgendados = horarios,
+                        modoTesteLiberado = teste,
                         nomeMusicaSelecionada = perfil?.nomeMusicaCustomizada ?: GerenciadorAudio.nomeMusicaSelecionada
                     )
                 }
@@ -201,7 +203,6 @@ class SessaoOracaoViewModel(
             )
         }
 
-        // Salva a escolha de música com persistência no banco Room DB
         viewModelScope.launch {
             val perfil = perfilAtual ?: repositorioOracao.obterPerfilDireto() ?: PerfilUsuario()
             val perfilAtualizado = perfil.copy(
@@ -214,7 +215,6 @@ class SessaoOracaoViewModel(
     }
 
     fun alternarMusicaFundo(contexto: Context) {
-        // Se a URI salva existir no banco mas não estiver carregada no Gerenciador, carrega primeiro
         val perfil = perfilAtual
         if (GerenciadorAudio.uriMusicaSelecionada == null && perfil != null && perfil.uriMusicaCustomizada.isNotBlank()) {
             GerenciadorAudio.carregarMusicaPersistida(contexto, perfil.uriMusicaCustomizada, perfil.nomeMusicaCustomizada)
@@ -222,6 +222,17 @@ class SessaoOracaoViewModel(
 
         val ativa = GerenciadorAudio.alternarMusicaFundo(contexto)
         _estadoUi.update { it.copy(musicaFundoAtiva = ativa) }
+    }
+
+    fun alternarModoTeste() {
+        viewModelScope.launch {
+            val perfil = perfilAtual ?: repositorioOracao.obterPerfilDireto() ?: PerfilUsuario()
+            val novoModo = !perfil.modoTesteLiberado
+            val perfilAtualizado = perfil.copy(modoTesteLiberado = novoModo)
+            repositorioOracao.salvarPerfil(perfilAtualizado)
+            perfilAtual = perfilAtualizado
+            _estadoUi.update { it.copy(modoTesteLiberado = novoModo) }
+        }
     }
 
     private fun recalcularSegmentos(tempoTotalSegundos: Int, temas: List<TemaOracao>): List<SegmentoTema> {
@@ -295,20 +306,18 @@ class SessaoOracaoViewModel(
     }
 
     /**
-     * Valida se a sessão de oração pode ser iniciada de acordo com os horários cadastrados.
+     * Valida com trava estrita se a oração pode ser iniciada no horário atual.
      */
     fun tentarIniciarSessao(contexto: Context, minutosExplicit: Int? = null): Boolean {
         val perfil = perfilAtual
         val horariosStr = perfil?.horariosAgendados ?: _estadoUi.value.horariosAgendados
+        val testeLiberado = _estadoUi.value.modoTesteLiberado
 
-        // Se estiver em Modo Teste liberado, permite iniciar a qualquer momento
-        val testeLiberado = perfil?.modoTesteLiberado ?: true
         if (testeLiberado) {
             iniciarSessao(contexto, minutosExplicit)
             return true
         }
 
-        // Caso contrário, valida se o horário atual está na janela permitida do horário agendado (±30 min)
         val (horarioPermitido, proximoHorarioStr) = verificarJanelaHorarioPermitido(horariosStr)
         if (horarioPermitido) {
             _estadoUi.update { it.copy(mensagemBloqueioForaHorario = null) }
@@ -317,7 +326,7 @@ class SessaoOracaoViewModel(
         } else {
             _estadoUi.update {
                 it.copy(
-                    mensagemBloqueioForaHorario = "As sessões de oração só são permitidas nos horários cadastrados. Seu próximo período é às $proximoHorarioStr.",
+                    mensagemBloqueioForaHorario = "🔒 TRAVA DE EXECUÇÃO ATIVA: A sessão de oração só pode ser iniciada nos horários cadastrados ($horariosStr). Seu próximo período de oração será às $proximoHorarioStr.",
                     proximoHorarioValidoStr = proximoHorarioStr
                 )
             }
@@ -419,8 +428,8 @@ class SessaoOracaoViewModel(
                     maisProximoStr = horarioStr
                 }
 
-                // Permite início dentro de uma janela de ±30 minutos do horário cadastrado
-                if (diff <= 30) {
+                // Permite início dentro da janela de ±15 minutos do horário agendado
+                if (diff <= 15) {
                     estaNaJanela = true
                 }
             }
