@@ -13,7 +13,7 @@ import com.nandohypesoft.praycoach.R
 import java.util.Calendar
 
 /**
- * Gerenciador responsável por criar canais de notificação e agendar alarmes de oração no dispositivo.
+ * Gerenciador responsável por criar canais de notificação, exibir alertas com botões de ação e agendar alarmes.
  */
 object GerenciadorNotificacoes {
 
@@ -28,7 +28,7 @@ object GerenciadorNotificacoes {
                 NOME_CANAL,
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Notificações para os horários agendados de oração."
+                description = "Notificações e alarmes para o horário agendado de oração."
                 enableVibration(true)
             }
             val gerenciador = contexto.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -52,7 +52,6 @@ object GerenciadorNotificacoes {
                     set(Calendar.SECOND, 0)
                     set(Calendar.MILLISECOND, 0)
 
-                    // Se o horário de hoje já passou, agendar para o dia seguinte
                     if (timeInMillis <= System.currentTimeMillis()) {
                         add(Calendar.DAY_OF_YEAR, 1)
                     }
@@ -91,28 +90,37 @@ object GerenciadorNotificacoes {
     fun exibirNotificacaoOracao(contexto: Context, tempoPorSessaoMinutos: Int) {
         criarCanalDeNotificacao(contexto)
 
-        val intentTelaSessao = Intent(contexto, MainActivity::class.java).apply {
+        // Intent para abrir o app diretamente na tela da sessão de oração no Modo Foco
+        val intentIniciarModoFoco = Intent(contexto, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("ABRIR_MODO_FOCO", true)
+            putExtra("INICIAR_SESSAO_AUTOMATICA", true)
             putExtra("TEMPO_MINUTOS", tempoPorSessaoMinutos)
         }
 
-        val pendingIntent = PendingIntent.getActivity(
+        val pendingIntentAcao = PendingIntent.getActivity(
             contexto,
-            0,
-            intentTelaSessao,
+            100,
+            intentIniciarModoFoco,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        // Construção da notificação com Botão de Ação Direto "INICIAR ORAÇÃO (MODO FOCO)"
         val notificacao = NotificationCompat.Builder(contexto, CANAL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Hora da Sua Oração! 🙏")
-            .setContentText("Sua sessão de $tempoPorSessaoMinutos minutos está pronta. Toque para iniciar o modo foco.")
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentText("Sua sessão de $tempoPorSessaoMinutos minutos está agendada. Clique no botão abaixo para iniciar o modo foco.")
+            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .setFullScreenIntent(pendingIntent, true)
+            .setContentIntent(pendingIntentAcao)
+            .setFullScreenIntent(pendingIntentAcao, true)
+            // Botão de ação ativo na notificação
+            .addAction(
+                R.mipmap.ic_launcher,
+                "▶ INICIAR ORAÇÃO (MODO FOCO)",
+                pendingIntentAcao
+            )
             .build()
 
         val gerenciador = contexto.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

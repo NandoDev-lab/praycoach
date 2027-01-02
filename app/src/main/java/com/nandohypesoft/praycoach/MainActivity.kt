@@ -1,9 +1,13 @@
 package com.nandohypesoft.praycoach
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -17,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -37,19 +42,28 @@ import kotlinx.coroutines.withContext
 
 /**
  * Activity principal do aplicativo Pray Coach.
- * Gerencia a navegação entre Onboarding, Dashboard, Sessão de Oração Focada e Gerenciador de Temas.
+ * Gerencia a solicitação de permissões de notificação, modo foco e navegação.
  */
 class MainActivity : ComponentActivity() {
+
+    private val solicitarPermissaoNotificacao = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { concedida ->
+        // Permissão concedida ou negada
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        verificarESolicitarPermissaoNotificacao()
 
         val app = application as PrayCoachApplication
         val repositorio = app.repositorioOracao
         val factory = ProvedorViewModels(repositorio)
 
         val abrirModoFocoDireto = intent.getBooleanExtra("ABRIR_MODO_FOCO", false)
+        val iniciarSessaoAutomatica = intent.getBooleanExtra("INICIAR_SESSAO_AUTOMATICA", false)
 
         setContent {
             PrayCoachTheme {
@@ -65,7 +79,6 @@ class MainActivity : ComponentActivity() {
                             val perfil = repositorio.obterPerfilDireto()
                             if (perfil != null && perfil.onboardingConcluido) {
                                 onboardingConcluido = true
-                                // Garante agendamento dos alarmes de oração
                                 GerenciadorNotificacoes.agendarAlarmesDeOracao(
                                     this@MainActivity,
                                     perfil.horariosAgendados,
@@ -118,6 +131,11 @@ class MainActivity : ComponentActivity() {
 
                             composable("sessao") {
                                 val sessaoViewModel: SessaoOracaoViewModel = viewModel(factory = factory)
+                                LaunchedEffect(iniciarSessaoAutomatica) {
+                                    if (iniciarSessaoAutomatica) {
+                                        sessaoViewModel.iniciarSessao(this@MainActivity)
+                                    }
+                                }
                                 TelaSessaoOracao(
                                     viewModel = sessaoViewModel,
                                     aoVoltar = { navController.popBackStack() }
@@ -134,6 +152,18 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    private fun verificarESolicitarPermissaoNotificacao() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                solicitarPermissaoNotificacao.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
     }
