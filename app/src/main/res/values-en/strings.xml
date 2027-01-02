@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Pray Coach</string>
+    <string name="descricao_servico_acessibilidade">Allows Pray Coach to detect other apps opened during prayer sessions and maintain screen focus.</string>
+    <string name="boas_vindas">Welcome to Pray Coach 🙏</string>
+    <string name="subtitulo_boas_vindas">Your personal coach to build a daily focused prayer habit, free from mobile distractions.</string>
+    <string name="iniciar_oracao">START PRAYER (LOCK SCREEN)</string>
+    <string name="voltar_dashboard">RETURN TO DASHBOARD</string>
+    <string name="sessao_concluida_titulo">Congratulations! Session Completed! 🎉</string>
+</resources>

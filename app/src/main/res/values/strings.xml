@@ -1,4 +1,9 @@
 <resources>
     <string name="app_name">Pray Coach</string>
     <string name="descricao_servico_acessibilidade">Permite ao Pray Coach detectar a abertura de outros aplicativos durante a sessão de oração e manter a tela de foco ativa.</string>
+    <string name="boas_vindas">Bem-vindo ao Pray Coach 🙏</string>
+    <string name="subtitulo_boas_vindas">Seu treinador pessoal para desenvolver o hábito diário de oração focada, sem distrações do celular.</string>
+    <string name="iniciar_oracao">INICIAR ORAÇÃO (FIXAR TELA)</string>
+    <string name="voltar_dashboard">VOLTAR AO DASHBOARD</string>
+    <string name="sessao_concluida_titulo">Parabéns! Sessão Concluída! 🎉</string>
 </resources>
