@@ -50,6 +50,7 @@ data class EstadoSessaoOracao(
     val segmentosTemas: List<SegmentoTema> = emptyList(),
     val temaAtualEmExecucao: SegmentoTema? = null,
     val listaTemasDisponiveis: List<TemaOracao> = emptyList(),
+    val horariosAgendados: String = "05:00,12:30,19:30",
     val observacoes: String = ""
 ) {
     val segundsDecorridos: Int
@@ -91,6 +92,7 @@ class SessaoOracaoViewModel(
             } else {
                 perfil?.tempoPorSessaoMinutos ?: 15
             }
+            val horarios = perfil?.horariosAgendados ?: "05:00,12:30,19:30"
 
             repositorioOracao.temasAtivos.collect { temasDoBanco ->
                 val temasValidos = if (temasDoBanco.isNotEmpty()) temasDoBanco else TEMAS_PADRAO_FALLBACK
@@ -108,7 +110,8 @@ class SessaoOracaoViewModel(
                         listaTemasDisponiveis = temasValidos,
                         temasSelecionados = temasIniciais,
                         segmentosTemas = segmentos,
-                        temaAtualEmExecucao = temaAtual
+                        temaAtualEmExecucao = temaAtual,
+                        horariosAgendados = horarios
                     )
                 }
             }

@@ -1,5 +1,6 @@
 package com.nandohypesoft.praycoach.ui.sessao
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,9 +49,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nandohypesoft.praycoach.ui.sessao.componentes.CronometroMultiColorido
+import com.nandohypesoft.praycoach.ui.sessao.componentes.DialogoMonetizacaoOpcional
 
 /**
- * Tela da Sessão de Oração Focada com Cronômetro Multi-Colorido e Fixação de Tela.
+ * Tela da Sessão de Oração Focada com Cronômetro Multi-Colorido e Modal de Monetização Opcional.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,8 +65,9 @@ fun TelaSessaoOracao(
     val estadoUi by viewModel.estadoUi.collectAsState()
     val contexto = LocalContext.current
     val temaAtual = estadoUi.temaAtualEmExecucao?.tema
+    var exibindoModalMonetizacao by remember { mutableStateOf(false) }
 
-    // Intercepta e desativa o botão Voltar durante a oração ativa para impedir a saída
+    // Intercepta o botão Voltar durante a oração ativa
     BackHandler(enabled = estadoUi.emAndamento) {}
 
     LaunchedEffect(estadoUi.emAndamento, estadoUi.concluida) {
@@ -69,6 +75,7 @@ fun TelaSessaoOracao(
             aoAtivarLockTask()
         } else if (estadoUi.concluida) {
             aoDesativarLockTask()
+            exibindoModalMonetizacao = true
         }
     }
 
@@ -318,5 +325,14 @@ fun TelaSessaoOracao(
                 }
             }
         }
+    }
+
+    // Modal de Monetização Opcional (Anúncio Recompensado AdMob) ao término da oração
+    if (exibindoModalMonetizacao && contexto is Activity) {
+        DialogoMonetizacaoOpcional(
+            activity = contexto,
+            horariosAgendadosStr = estadoUi.horariosAgendados,
+            aoFechar = { exibindoModalMonetizacao = false }
+        )
     }
 }
