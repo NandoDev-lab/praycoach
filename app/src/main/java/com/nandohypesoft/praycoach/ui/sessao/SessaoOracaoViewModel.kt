@@ -17,16 +17,24 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Cores pré-definidas para os segmentos de temas no cronômetro.
+ * Cores vibrantes padrão para os segmentos de temas no cronômetro.
  */
 val CORES_TEMAS_PADRAO = listOf(
     Color(0xFFFFB74D), // Dourado / Amber
     Color(0xFF4FC3F7), // Azul Claro
     Color(0xFF81C784), // Verde Menta
     Color(0xFFBA68C8), // Violeta
-    Color(0xFFE57373), // Coral / Vermelho Suave
+    Color(0xFFE57373), // Coral
     Color(0xFF4DB6AC), // Ciano
     Color(0xFFFF8A65)  // Laranja
+)
+
+val TEMAS_PADRAO_FALLBACK = listOf(
+    TemaOracao(id = 101, titulo = "Gratidão e Louvor", descricao = "Agradeça a Deus por suas bênçãos, saúde e vitórias diárias.", versiculosOuGuias = "Salmos 100:4", categoria = "Gratidão"),
+    TemaOracao(id = 102, titulo = "Família e Lar", descricao = "Interceda pela proteção, paz e união da sua família.", versiculosOuGuias = "Josué 24:15", categoria = "Intercessão"),
+    TemaOracao(id = 103, titulo = "Saúde e Restauração", descricao = "Peça por cura física, mental e renovo de forças.", versiculosOuGuias = "Jeremias 17:14", categoria = "Saúde"),
+    TemaOracao(id = 104, titulo = "Proteção Espiritual", descricao = "Clame por blindagem espiritual contra distrações.", versiculosOuGuias = "Salmos 91:1-2", categoria = "Proteção"),
+    TemaOracao(id = 105, titulo = "Sabedoria e Propósito", descricao = "Busque discernimento para tomada de decisões.", versiculosOuGuias = "Tiago 1:5", categoria = "Direcionamento")
 )
 
 /**
@@ -84,25 +92,24 @@ class SessaoOracaoViewModel(
                 perfil?.tempoPorSessaoMinutos ?: 15
             }
 
-            repositorioOracao.temasAtivos.collect { temas ->
-                _estadoUi.update { estado ->
-                    if (!estado.emAndamento) {
-                        val temasIniciais = if (estado.temasSelecionados.isNotEmpty()) estado.temasSelecionados else temas
-                        val segmentos = recalcularSegmentos(minutosCalculados * 60, temasIniciais)
-                        val temaAtual = encontrarSegmentoAtual(0, segmentos)
+            repositorioOracao.temasAtivos.collect { temasDoBanco ->
+                val temasValidos = if (temasDoBanco.isNotEmpty()) temasDoBanco else TEMAS_PADRAO_FALLBACK
 
-                        estado.copy(
-                            duracaoMinutos = minutosCalculados,
-                            tempoTotalSegundos = minutosCalculados * 60,
-                            tempoRestanteSegundos = minutosCalculados * 60,
-                            listaTemasDisponiveis = temas,
-                            temasSelecionados = temasIniciais,
-                            segmentosTemas = segmentos,
-                            temaAtualEmExecucao = temaAtual
-                        )
-                    } else {
-                        estado.copy(listaTemasDisponiveis = temas)
-                    }
+                _estadoUi.update { estado ->
+                    val temasIniciais = if (estado.temasSelecionados.isNotEmpty()) estado.temasSelecionados else temasValidos
+                    val tempoTotalSeg = minutosCalculados * 60
+                    val segmentos = recalcularSegmentos(tempoTotalSeg, temasIniciais)
+                    val temaAtual = encontrarSegmentoAtual(estado.segundsDecorridos, segmentos)
+
+                    estado.copy(
+                        duracaoMinutos = minutosCalculados,
+                        tempoTotalSegundos = tempoTotalSeg,
+                        tempoRestanteSegundos = if (estado.emAndamento) estado.tempoRestanteSegundos else tempoTotalSeg,
+                        listaTemasDisponiveis = temasValidos,
+                        temasSelecionados = temasIniciais,
+                        segmentosTemas = segmentos,
+                        temaAtualEmExecucao = temaAtual
+                    )
                 }
             }
         }
@@ -111,18 +118,28 @@ class SessaoOracaoViewModel(
     fun definirDuracaoMinutos(minutos: Int) {
         if (minutos > 0) {
             _estadoUi.update { estado ->
+                val tempoTotalSeg = minutos * 60
+                val temasUso = if (estado.temasSelecionados.isNotEmpty()) estado.temasSelecionados else estado.listaTemasDisponiveis.ifEmpty { TEMAS_PADRAO_FALLBACK }
+                val segmentos = recalcularSegmentos(tempoTotalSeg, temasUso)
+                val temaAtual = encontrarSegmentoAtual(estado.segundsDecorridos, segmentos)
+
                 if (!estado.emAndamento) {
-                    val tempoTotalSeg = minutos * 60
-                    val segmentos = recalcularSegmentos(tempoTotalSeg, estado.temasSelecionados)
-                    val temaAtual = encontrarSegmentoAtual(0, segmentos)
                     estado.copy(
                         duracaoMinutos = minutos,
                         tempoTotalSegundos = tempoTotalSeg,
                         tempoRestanteSegundos = tempoTotalSeg,
+                        temasSelecionados = temasUso,
                         segmentosTemas = segmentos,
                         temaAtualEmExecucao = temaAtual
                     )
-                } else estado
+                } else {
+                    estado.copy(
+                        duracaoMinutos = minutos,
+                        tempoTotalSegundos = tempoTotalSeg,
+                        segmentosTemas = segmentos,
+                        temaAtualEmExecucao = temaAtual
+                    )
+                }
             }
         }
     }
@@ -152,12 +169,13 @@ class SessaoOracaoViewModel(
     }
 
     private fun recalcularSegmentos(tempoTotalSegundos: Int, temas: List<TemaOracao>): List<SegmentoTema> {
-        if (temas.isEmpty() || tempoTotalSegundos <= 0) return emptyList()
+        val listaValida = if (temas.isNotEmpty()) temas else TEMAS_PADRAO_FALLBACK
+        if (tempoTotalSegundos <= 0) return emptyList()
 
-        val qtd = temas.size
+        val qtd = listaValida.size
         val duracaoPorTemaSegundos = tempoTotalSegundos / qtd
 
-        return temas.mapIndexed { idx, tema ->
+        return listaValida.mapIndexed { idx, tema ->
             val inicio = idx * duracaoPorTemaSegundos
             val fim = if (idx == qtd - 1) tempoTotalSegundos else (idx + 1) * duracaoPorTemaSegundos
             val cor = CORES_TEMAS_PADRAO[idx % CORES_TEMAS_PADRAO.size]
@@ -213,12 +231,13 @@ class SessaoOracaoViewModel(
         val estado = _estadoUi.value
         val duracaoFinalMinutos = minutosExplicit ?: estado.duracaoMinutos
         val tempoTotalSeg = duracaoFinalMinutos * 60
-        val segmentos = recalcularSegmentos(tempoTotalSeg, estado.temasSelecionados)
+        val temasUso = if (estado.temasSelecionados.isNotEmpty()) estado.temasSelecionados else TEMAS_PADRAO_FALLBACK
+        val segmentos = recalcularSegmentos(tempoTotalSeg, temasUso)
         val temaAtual = encontrarSegmentoAtual(0, segmentos)
 
         val intentServico = Intent(contexto, ServicoModoFoco::class.java).apply {
             putExtra("EXTRA_DURACAO_MINUTOS", duracaoFinalMinutos)
-            putExtra("EXTRA_ID_TEMA", estado.temaAtualEmExecucao?.tema?.id ?: -1L)
+            putExtra("EXTRA_ID_TEMA", temaAtual?.tema?.id ?: -1L)
         }
 
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -234,6 +253,7 @@ class SessaoOracaoViewModel(
                 concluida = false,
                 tempoTotalSegundos = tempoTotalSeg,
                 tempoRestanteSegundos = tempoTotalSeg,
+                temasSelecionados = temasUso,
                 segmentosTemas = segmentos,
                 temaAtualEmExecucao = temaAtual
             )

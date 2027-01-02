@@ -62,13 +62,13 @@ fun CronometroMultiColorido(
                 .padding(8.dp)
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokeWidth = 14.dp.toPx()
+                val strokeWidth = 16.dp.toPx()
                 val diameter = size.minDimension - strokeWidth
                 val topLeftX = (size.width - diameter) / 2f
                 val topLeftY = (size.height - diameter) / 2f
 
                 if (segmentos.isNotEmpty() && tempoTotalSegundos > 0) {
-                    val gapAngle = if (segmentos.size > 1) 3f else 0f
+                    val gapAngle = if (segmentos.size > 1) 4f else 0f
                     val totalGapAngle = gapAngle * segmentos.size
                     val availableAngle = 360f - totalGapAngle
 
@@ -77,8 +77,9 @@ fun CronometroMultiColorido(
                     segmentos.forEach { seg ->
                         val sweepAngle = (seg.duracaoSegundos.toFloat() / tempoTotalSegundos.toFloat()) * availableAngle
 
+                        // Segmento inativo
                         drawArc(
-                            color = seg.cor.copy(alpha = 0.35f),
+                            color = seg.cor.copy(alpha = 0.3f),
                             startAngle = currentStartAngle,
                             sweepAngle = sweepAngle,
                             useCenter = false,
@@ -87,6 +88,7 @@ fun CronometroMultiColorido(
                             size = androidx.compose.ui.geometry.Size(diameter, diameter)
                         )
 
+                        // Segmento ativo
                         if (decorrido > seg.inicioSegundos) {
                             val decorridoNoSegmento = (decorrido - seg.inicioSegundos).coerceAtMost(seg.duracaoSegundos)
                             val activeSweep = (decorridoNoSegmento.toFloat() / seg.duracaoSegundos.toFloat()) * sweepAngle
@@ -96,7 +98,7 @@ fun CronometroMultiColorido(
                                 startAngle = currentStartAngle,
                                 sweepAngle = activeSweep,
                                 useCenter = false,
-                                style = Stroke(width = strokeWidth + 2.dp.toPx(), cap = StrokeCap.Round),
+                                style = Stroke(width = strokeWidth + 3.dp.toPx(), cap = StrokeCap.Round),
                                 topLeft = androidx.compose.ui.geometry.Offset(topLeftX, topLeftY),
                                 size = androidx.compose.ui.geometry.Size(diameter, diameter)
                             )
@@ -106,7 +108,7 @@ fun CronometroMultiColorido(
                     }
                 } else {
                     drawArc(
-                        color = Color.LightGray,
+                        color = Color(0xFF4FC3F7),
                         startAngle = -90f,
                         sweepAngle = 360f,
                         useCenter = false,
@@ -126,7 +128,7 @@ fun CronometroMultiColorido(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 if (segmentoAtual != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Surface(
                         color = segmentoAtual.cor,
                         shape = RoundedCornerShape(8.dp)
@@ -136,7 +138,7 @@ fun CronometroMultiColorido(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color.Black,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 } else {
@@ -154,7 +156,7 @@ fun CronometroMultiColorido(
         // Legenda dos Temas e Cores
         if (segmentos.isNotEmpty()) {
             Text(
-                text = "Divisão de Tempo por Tema (${segmentos.firstOrNull()?.duracaoMinutosFormatada} cada):",
+                text = "Divisão do Tempo por Tema (${segmentos.firstOrNull()?.duracaoMinutosFormatada} cada):",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -169,10 +171,9 @@ fun CronometroMultiColorido(
                 segmentos.forEach { seg ->
                     val eAtual = segmentoAtual?.tema?.id == seg.tema.id
                     Card(
-                        modifier = Modifier
-                            .padding(4.dp),
+                        modifier = Modifier.padding(4.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (eAtual) seg.cor.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant
+                            containerColor = if (eAtual) seg.cor.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant
                         ),
                         shape = RoundedCornerShape(8.dp)
                     ) {
@@ -182,7 +183,7 @@ fun CronometroMultiColorido(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(10.dp)
+                                    .size(12.dp)
                                     .clip(CircleShape)
                                     .background(seg.cor)
                             )
