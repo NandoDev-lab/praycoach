@@ -12,7 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Gerenciador responsável por emitir bips sonoros nítidos e reproduzir áudio do dispositivo.
+ * Gerenciador responsável por emitir bips sonoros e reproduzir áudio persistido do dispositivo.
  */
 object GerenciadorAudio {
 
@@ -28,7 +28,6 @@ object GerenciadorAudio {
 
     private fun obterToneGenerator(): ToneGenerator {
         if (toneGenerator == null) {
-            // Utiliza o canal STREAM_MUSIC com volume máximo (100) para garantir que o bip seja audível
             toneGenerator = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
         }
         return toneGenerator!!
@@ -40,7 +39,6 @@ object GerenciadorAudio {
     fun tocarBipTrocaTema() {
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                // Toca 2 bips curtos nítidos indicando a troca de tema
                 obterToneGenerator().startTone(ToneGenerator.TONE_PROP_BEEP, 200)
                 delay(150)
                 obterToneGenerator().startTone(ToneGenerator.TONE_PROP_BEEP, 200)
@@ -62,6 +60,24 @@ object GerenciadorAudio {
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
+            }
+        }
+    }
+
+    /**
+     * Carrega a URI da música persistida salva no banco de dados.
+     */
+    fun carregarMusicaPersistida(contexto: Context, uriString: String, nomeMusica: String) {
+        if (uriString.isNotBlank()) {
+            try {
+                val uri = Uri.parse(uriString)
+                val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                contexto.contentResolver.takePersistableUriPermission(uri, flags)
+                uriMusicaSelecionada = uri
+                nomeMusicaSelecionada = if (nomeMusica.isNotBlank()) nomeMusica else extrairNomeDoArquivo(contexto, uri)
+            } catch (_: Exception) {
+                uriMusicaSelecionada = Uri.parse(uriString)
+                nomeMusicaSelecionada = if (nomeMusica.isNotBlank()) nomeMusica else "Áudio Salvo"
             }
         }
     }

@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nandohypesoft.praycoach.dados.modelo.PerfilUsuario
 import com.nandohypesoft.praycoach.dados.modelo.SegmentoTema
 import com.nandohypesoft.praycoach.dados.modelo.SessaoOracao
 import com.nandohypesoft.praycoach.dados.modelo.TemaOracao
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 val CORES_TEMAS_PADRAO = listOf(
     Color(0xFFFFB74D), // Dourado / Amber
@@ -38,7 +40,7 @@ val TEMAS_PADRAO_FALLBACK = listOf(
 )
 
 /**
- * Estado da tela de Sessão de Oração Focada com Temas Divididos por Cores e Áudio do Dispositivo.
+ * Estado da tela de Sessão de Oração Focada com Temas Divididos por Cores e Áudio Persistido.
  */
 data class EstadoSessaoOracao(
     val duracaoMinutos: Int = 15,
@@ -53,6 +55,8 @@ data class EstadoSessaoOracao(
     val horariosAgendados: String = "05:00,12:30,19:30",
     val musicaFundoAtiva: Boolean = false,
     val nomeMusicaSelecionada: String = "",
+    val proximoHorarioValidoStr: String = "",
+    val mensagemBloqueioForaHorario: String? = null,
     val observacoes: String = ""
 ) {
     val segundsDecorridos: Int
@@ -72,7 +76,7 @@ data class EstadoSessaoOracao(
 }
 
 /**
- * ViewModel que controla o ciclo de vida, seleção de áudio interno e cronômetro colorido.
+ * ViewModel que controla a sessão de oração, persistência de música e horários permitidos.
  */
 class SessaoOracaoViewModel(
     private val repositorioOracao: RepositorioOracao
@@ -82,6 +86,7 @@ class SessaoOracaoViewModel(
     val estadoUi: StateFlow<EstadoSessaoOracao> = _estadoUi.asStateFlow()
 
     private var idTemaExecutandoAnterior: Long? = null
+    private var perfilAtual: PerfilUsuario? = null
 
     init {
         carregarTemasEPerfil()
@@ -91,12 +96,21 @@ class SessaoOracaoViewModel(
     private fun carregarTemasEPerfil() {
         viewModelScope.launch {
             val perfil = repositorioOracao.obterPerfilDireto()
+            perfilAtual = perfil
+
             val minutosCalculados = if (perfil != null && perfil.frequenciaDiaria > 0) {
                 perfil.objetivoMinutosDiarios / perfil.frequenciaDiaria
             } else {
                 perfil?.tempoPorSessaoMinutos ?: 15
             }
             val horarios = perfil?.horariosAgendados ?: "05:00,12:30,19:30"
+
+            if (perfil != null && perfil.uriMusicaCustomizada.isNotBlank()) {
+                // Carrega a música de fundo salva no banco
+                _estadoUi.update { estado ->
+                    estado.copy(nomeMusicaSelecionada = perfil.nomeMusicaCustomizada)
+                }
+            }
 
             repositorioOracao.temasAtivos.collect { temasDoBanco ->
                 val temasValidos = if (temasDoBanco.isNotEmpty()) temasDoBanco else TEMAS_PADRAO_FALLBACK
@@ -116,7 +130,7 @@ class SessaoOracaoViewModel(
                         segmentosTemas = segmentos,
                         temaAtualEmExecucao = temaAtual,
                         horariosAgendados = horarios,
-                        nomeMusicaSelecionada = GerenciadorAudio.nomeMusicaSelecionada
+                        nomeMusicaSelecionada = perfil?.nomeMusicaCustomizada ?: GerenciadorAudio.nomeMusicaSelecionada
                     )
                 }
             }
@@ -178,15 +192,34 @@ class SessaoOracaoViewModel(
 
     fun definirMusicaDoArmazenamento(contexto: Context, uri: Uri) {
         GerenciadorAudio.definirMusicaCustomizada(contexto, uri)
+        val nomeMusica = GerenciadorAudio.nomeMusicaSelecionada
+
         _estadoUi.update {
             it.copy(
-                nomeMusicaSelecionada = GerenciadorAudio.nomeMusicaSelecionada,
+                nomeMusicaSelecionada = nomeMusica,
                 musicaFundoAtiva = false
             )
+        }
+
+        // Salva a escolha de música com persistência no banco Room DB
+        viewModelScope.launch {
+            val perfil = perfilAtual ?: repositorioOracao.obterPerfilDireto() ?: PerfilUsuario()
+            val perfilAtualizado = perfil.copy(
+                uriMusicaCustomizada = uri.toString(),
+                nomeMusicaCustomizada = nomeMusica
+            )
+            repositorioOracao.salvarPerfil(perfilAtualizado)
+            perfilAtual = perfilAtualizado
         }
     }
 
     fun alternarMusicaFundo(contexto: Context) {
+        // Se a URI salva existir no banco mas não estiver carregada no Gerenciador, carrega primeiro
+        val perfil = perfilAtual
+        if (GerenciadorAudio.uriMusicaSelecionada == null && perfil != null && perfil.uriMusicaCustomizada.isNotBlank()) {
+            GerenciadorAudio.carregarMusicaPersistida(contexto, perfil.uriMusicaCustomizada, perfil.nomeMusicaCustomizada)
+        }
+
         val ativa = GerenciadorAudio.alternarMusicaFundo(contexto)
         _estadoUi.update { it.copy(musicaFundoAtiva = ativa) }
     }
@@ -229,7 +262,6 @@ class SessaoOracaoViewModel(
                         val decorrido = (estado.tempoTotalSegundos - restante).coerceAtLeast(0)
                         val temaAtual = encontrarSegmentoAtual(decorrido, estado.segmentosTemas)
 
-                        // Dispara 1 bip sonoro ao mudar de tema
                         if (temaAtual != null && temaAtual.tema.id != idTemaExecutandoAnterior && idTemaExecutandoAnterior != null) {
                             GerenciadorAudio.tocarBipTrocaTema()
                         }
@@ -237,7 +269,6 @@ class SessaoOracaoViewModel(
                             idTemaExecutandoAnterior = temaAtual.tema.id
                         }
 
-                        // Dispara 3 bips sonoros e encerra a música ao finalizar o cronômetro
                         if (finalizou) {
                             GerenciadorAudio.tocarBipsFinalizacao(viewModelScope)
                             GerenciadorAudio.pararMusicaFundo()
@@ -263,6 +294,41 @@ class SessaoOracaoViewModel(
         return ServicoModoFoco.modoFocoAtivo && restante > 0
     }
 
+    /**
+     * Valida se a sessão de oração pode ser iniciada de acordo com os horários cadastrados.
+     */
+    fun tentarIniciarSessao(contexto: Context, minutosExplicit: Int? = null): Boolean {
+        val perfil = perfilAtual
+        val horariosStr = perfil?.horariosAgendados ?: _estadoUi.value.horariosAgendados
+
+        // Se estiver em Modo Teste liberado, permite iniciar a qualquer momento
+        val testeLiberado = perfil?.modoTesteLiberado ?: true
+        if (testeLiberado) {
+            iniciarSessao(contexto, minutosExplicit)
+            return true
+        }
+
+        // Caso contrário, valida se o horário atual está na janela permitida do horário agendado (±30 min)
+        val (horarioPermitido, proximoHorarioStr) = verificarJanelaHorarioPermitido(horariosStr)
+        if (horarioPermitido) {
+            _estadoUi.update { it.copy(mensagemBloqueioForaHorario = null) }
+            iniciarSessao(contexto, minutosExplicit)
+            return true
+        } else {
+            _estadoUi.update {
+                it.copy(
+                    mensagemBloqueioForaHorario = "As sessões de oração só são permitidas nos horários cadastrados. Seu próximo período é às $proximoHorarioStr.",
+                    proximoHorarioValidoStr = proximoHorarioStr
+                )
+            }
+            return false
+        }
+    }
+
+    fun fecharMensagemBloqueio() {
+        _estadoUi.update { it.copy(mensagemBloqueioForaHorario = null) }
+    }
+
     fun iniciarSessao(contexto: Context, minutosExplicit: Int? = null) {
         val estado = _estadoUi.value
         val duracaoFinalMinutos = minutosExplicit ?: estado.duracaoMinutos
@@ -272,11 +338,13 @@ class SessaoOracaoViewModel(
         val temaAtual = encontrarSegmentoAtual(0, segmentos)
         idTemaExecutandoAnterior = temaAtual?.tema?.id
 
-        // Pré-carrega o anúncio AdMob antecipadamente
         GerenciadorAnuncios.preCarregarAnuncio(contexto)
 
-        // Se uma música de fundo tiver sido selecionada do armazenamento, inicia a reprodução
-        if (GerenciadorAudio.uriMusicaSelecionada != null) {
+        val perfil = perfilAtual
+        if (perfil != null && perfil.uriMusicaCustomizada.isNotBlank()) {
+            GerenciadorAudio.carregarMusicaPersistida(contexto, perfil.uriMusicaCustomizada, perfil.nomeMusicaCustomizada)
+            GerenciadorAudio.iniciarMusicaFundo(contexto)
+        } else if (GerenciadorAudio.uriMusicaSelecionada != null) {
             GerenciadorAudio.iniciarMusicaFundo(contexto)
         }
 
@@ -301,7 +369,8 @@ class SessaoOracaoViewModel(
                 temasSelecionados = temasUso,
                 segmentosTemas = segmentos,
                 temaAtualEmExecucao = temaAtual,
-                musicaFundoAtiva = GerenciadorAudio.musicaFundoAtiva
+                musicaFundoAtiva = GerenciadorAudio.musicaFundoAtiva,
+                mensagemBloqueioForaHorario = null
             )
         }
     }
@@ -322,5 +391,41 @@ class SessaoOracaoViewModel(
             )
             repositorioOracao.registrarSessao(sessao)
         }
+    }
+
+    private fun verificarJanelaHorarioPermitido(horariosString: String): Pair<Boolean, String> {
+        val listaHorarios = horariosString.split(",").map { it.trim() }.filter { it.isNotBlank() }
+        if (listaHorarios.isEmpty()) return Pair(true, "00:00")
+
+        val agora = Calendar.getInstance()
+        val horaAtual = agora.get(Calendar.HOUR_OF_DAY)
+        val minutoAtual = agora.get(Calendar.MINUTE)
+        val minutosAtuaisTotais = horaAtual * 60 + minutoAtual
+
+        var maisProximoStr = listaHorarios.first()
+        var menorDiferenca = Int.MAX_VALUE
+        var estaNaJanela = false
+
+        for (horarioStr in listaHorarios) {
+            val partes = horarioStr.split(":")
+            if (partes.size == 2) {
+                val h = partes[0].toIntOrNull() ?: 0
+                val m = partes[1].toIntOrNull() ?: 0
+                val minutosNoDia = h * 60 + m
+
+                val diff = Math.abs(minutosAtuaisTotais - minutosNoDia)
+                if (diff < menorDiferenca) {
+                    menorDiferenca = diff
+                    maisProximoStr = horarioStr
+                }
+
+                // Permite início dentro de uma janela de ±30 minutos do horário cadastrado
+                if (diff <= 30) {
+                    estaNaJanela = true
+                }
+            }
+        }
+
+        return Pair(estaNaJanela, maisProximoStr)
     }
 }

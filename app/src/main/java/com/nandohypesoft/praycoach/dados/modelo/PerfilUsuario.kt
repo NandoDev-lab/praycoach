@@ -4,7 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /**
- * Entidade que armazena o perfil, preferências e metas de progressão de oração do usuário.
+ * Entidade que armazena o perfil, preferências, metas de progressão e música persistida do usuário.
  */
 @Entity(tableName = "perfil_usuario")
 data class PerfilUsuario(
@@ -19,5 +19,8 @@ data class PerfilUsuario(
     val onboardingConcluido: Boolean = false,
     val incrementoMinutosPorSessao: Int = 5,
     val diasPlanoProgressao: Int = 30,
-    val dataInicioPlano: Long = System.currentTimeMillis()
+    val dataInicioPlano: Long = System.currentTimeMillis(),
+    val uriMusicaCustomizada: String = "",
+    val nomeMusicaCustomizada: String = "",
+    val modoTesteLiberado: Boolean = true
 )

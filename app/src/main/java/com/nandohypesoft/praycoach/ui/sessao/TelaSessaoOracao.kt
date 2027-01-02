@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -59,7 +61,7 @@ import com.nandohypesoft.praycoach.ui.sessao.componentes.CronometroMultiColorido
 import com.nandohypesoft.praycoach.ui.sessao.componentes.DialogoMonetizacaoOpcional
 
 /**
- * Tela da Sessão de Oração Focada com Cronômetro Multi-Colorido, Música de Fundo do Armazenamento Interno e Fixação de Tela.
+ * Tela da Sessão de Oração Focada com Cronômetro Multi-Colorido, Música Persistida e Validação de Horário Agendado.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,7 +76,6 @@ fun TelaSessaoOracao(
     val temaAtual = estadoUi.temaAtualEmExecucao?.tema
     var exibindoModalMonetizacao by remember { mutableStateOf(false) }
 
-    // Launcher do File Picker do Android para selecionar música do armazenamento interno
     val lancarSeletorAudio = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
@@ -83,7 +84,6 @@ fun TelaSessaoOracao(
         }
     }
 
-    // Intercepta e desativa o botão Voltar durante a oração ativa
     BackHandler(enabled = estadoUi.emAndamento) {}
 
     LaunchedEffect(estadoUi.emAndamento, estadoUi.concluida) {
@@ -154,7 +154,7 @@ fun TelaSessaoOracao(
                                 text = if (estadoUi.emAndamento)
                                     "🔒 TELA FIXADA: Permaneça focado. A tela será liberada assim que o tempo de oração expirar."
                                 else
-                                    "Sua sessão de ${estadoUi.duracaoMinutos} minutos está pronta. Clique abaixo para iniciar.",
+                                    "Sua sessão de ${estadoUi.duracaoMinutos} minutos está pronta. Clique abaixo para iniciar no horário cadastrado.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = if (estadoUi.emAndamento) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
@@ -177,7 +177,7 @@ fun TelaSessaoOracao(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Seção de Seleção e Controle de Música do Armazenamento Interno
+                    // Seção de Seleção e Controle de Música do Armazenamento Interno Persistida
                     if (!estadoUi.emAndamento && !estadoUi.concluida) {
                         OutlinedButton(
                             onClick = { lancarSeletorAudio.launch("audio/*") },
@@ -364,8 +364,10 @@ fun TelaSessaoOracao(
                 if (!estadoUi.emAndamento && !estadoUi.concluida) {
                     Button(
                         onClick = {
-                            aoAtivarLockTask()
-                            viewModel.iniciarSessao(contexto)
+                            val iniciou = viewModel.tentarIniciarSessao(contexto)
+                            if (iniciou) {
+                                aoAtivarLockTask()
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -397,6 +399,31 @@ fun TelaSessaoOracao(
                 }
             }
         }
+    }
+
+    // Diálogo de Alerta quando tenta iniciar fora do horário cadastrado
+    if (estadoUi.mensagemBloqueioForaHorario != null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.fecharMensagemBloqueio() },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Schedule, contentDescription = "Horário Agendado", tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Horário de Oração Agendado", fontWeight = FontWeight.Bold)
+                }
+            },
+            text = {
+                Text(
+                    text = estadoUi.mensagemBloqueioForaHorario!!,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(onClick = { viewModel.fecharMensagemBloqueio() }) {
+                    Text("ENTENDIDO")
+                }
+            }
+        )
     }
 
     // Modal de Monetização Opcional (Anúncio Recompensado AdMob Pré-Carregado)
