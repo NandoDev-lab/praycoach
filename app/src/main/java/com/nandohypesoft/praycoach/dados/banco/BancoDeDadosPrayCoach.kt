@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
  */
 @Database(
     entities = [PerfilUsuario::class, TemaOracao::class, SessaoOracao::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class BancoDeDadosPrayCoach : RoomDatabase() {
@@ -41,10 +41,10 @@ abstract class BancoDeDadosPrayCoach : RoomDatabase() {
                     BancoDeDadosPrayCoach::class.java,
                     "pray_coach_db"
                 )
+                    .fallbackToDestructiveMigration(dropAllTables = true)
                     .addCallback(object : RoomDatabase.Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
-                            // Inserção de temas iniciais ao criar o banco pela primeira vez
                             CoroutineScope(Dispatchers.IO).launch {
                                 val daoTemas = obterInstancia(contexto).temaOracaoDao()
                                 daoTemas.inserirTemasIniciais(temasPadrao())
