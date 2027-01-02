@@ -3,7 +3,58 @@
     <string name="descricao_servico_acessibilidade">Permite ao Pray Coach detectar a abertura de outros aplicativos durante a sessão de oração e manter a tela de foco ativa.</string>
     <string name="boas_vindas">Bem-vindo ao Pray Coach 🙏</string>
     <string name="subtitulo_boas_vindas">Seu treinador pessoal para desenvolver o hábito diário de oração focada, sem distrações do celular.</string>
+    <string name="qual_seu_nome">Como gostaria de ser chamado?</string>
+    <string name="avancar">Avançar</string>
     <string name="iniciar_oracao">INICIAR ORAÇÃO (FIXAR TELA)</string>
+    <string name="iniciar_oracao_modo_foco">INICIAR ORAÇÃO COM MODO FOCO</string>
     <string name="voltar_dashboard">VOLTAR AO DASHBOARD</string>
     <string name="sessao_concluida_titulo">Parabéns! Sessão Concluída! 🎉</string>
+    <string name="sessao_concluida_subtitulo">Você dedicou %1$d minutos com foco total na oração. A tela do seu celular foi liberada.</string>
+
+    <!-- Onboarding e Questionário -->
+    <string name="objetivos_titulo">Quais são seus objetivos principais?</string>
+    <string name="objetivos_subtitulo">Selecione todas as opções que se aplicam a você:</string>
+    <string name="momentos_titulo">Momentos de Preferência</string>
+    <string name="momentos_subtitulo">Qual o melhor período para suas orações?</string>
+    <string name="areas_foco_titulo">Áreas de Foco</string>
+    <string name="areas_foco_subtitulo">Quais temas deseja priorizar no início?</string>
+    <string name="meta_diaria_titulo">Meta Diária e Plano de Progressão</string>
+    <string name="horarios_notificacao_titulo">Horários das Notificações</string>
+
+    <!-- Relatório de Progressão -->
+    <string name="relatorio_titulo">Relatório e Perspectiva de Progresso 📊</string>
+    <string name="relatorio_subtitulo">Confira o resumo das suas escolhas e a projeção de tempo adicional com o Pray Coach:</string>
+    <string name="suas_escolhas">📋 Suas Escolhas:</string>
+    <string name="perspectiva_progresso">Perspectiva de Progresso de Oração</string>
+    <string name="comecar_plano">COMEÇAR AGORA O PLANO DE ORAÇÃO?</string>
+
+    <!-- Dashboard -->
+    <string name="ola_usuario">Olá, %1$s! 🙏</string>
+    <string name="subtitulo_dashboard">Pronto para dedicar seu tempo em oração sem distrações?</string>
+    <string name="progresso_diario">Progresso Diário</string>
+    <string name="horarios_agendados">Horários Agendados</string>
+    <string name="gerenciar_temas">Gerenciar Temas e Direcionamentos (%1$d ativos)</string>
+    <string name="historico_recente">Histórico Recente de Oração</string>
+    <string name="nenhuma_sessao">Nenhuma sessão registrada ainda. Inicie sua primeira oração!</string>
+    <string name="testar_notificacao">🔔 TESTAR NOTIFICAÇÃO COM BOTÃO ATIVO</string>
+
+    <!-- Sessão de Oração -->
+    <string name="sessao_oracao_titulo">Sessão de Oração</string>
+    <string name="tela_fixada_banner">🔒 TELA FIXADA: Permaneça focado. A tela será liberada assim que o tempo de oração expirar.</string>
+    <string name="escolher_musica">📁 ESCOLHER MÚSICA DO DISPOSITIVO</string>
+    <string name="alterar_musica">🎵 Alterar Música: %1$s</string>
+    <string name="musica_ativa">🎵 Música: ATIVA (%1$s)</string>
+    <string name="musica_desativada">🔇 Música de Fundo: DESATIVADA</string>
+    <string name="tema_em_foco">Tema em Foco Agora: %1$s</string>
+    <string name="direcionamento_biblico">📖 Direcionamento Bíblico:</string>
+    <string name="divisao_tempo_tema">Divisão do Tempo por Tema (%1$s cada):</string>
+
+    <!-- Monetização AdMob -->
+    <string name="abencoar_app_titulo">Abençoe o Pray Coach 🙏</string>
+    <string name="abencoar_app_texto">Você terminou este período de oração com a ajuda do app. Seu próximo período de oração será às %1$s horas daqui %2$s.</string>
+    <string name="pergunta_anuncio">Poderia abençoar nosso app assistindo um anúncio?</string>
+    <string name="sim_assistir_anuncio">SIM, ASSISTIR ANÚNCIO</string>
+    <string name="nao_agora_nao">NÃO, AGORA NÃO</string>
+    <string name="obrigado_generosidade">Deus abençoe sua generosidade! Seu apoio mantém o Pray Coach ativo para abençoar mais vidas.</string>
+    <string name="obrigado_uso">Obrigado por usar o Pray Coach! Que Deus abençoe imensamente seu dia.</string>
 </resources>

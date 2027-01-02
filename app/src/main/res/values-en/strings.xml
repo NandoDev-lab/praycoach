@@ -3,7 +3,58 @@
     <string name="descricao_servico_acessibilidade">Allows Pray Coach to detect other apps opened during prayer sessions and maintain screen focus.</string>
     <string name="boas_vindas">Welcome to Pray Coach 🙏</string>
     <string name="subtitulo_boas_vindas">Your personal coach to build a daily focused prayer habit, free from mobile distractions.</string>
+    <string name="qual_seu_nome">What would you like to be called?</string>
+    <string name="avancar">Next</string>
     <string name="iniciar_oracao">START PRAYER (LOCK SCREEN)</string>
+    <string name="iniciar_oracao_modo_foco">START PRAYER WITH FOCUS MODE</string>
     <string name="voltar_dashboard">RETURN TO DASHBOARD</string>
     <string name="sessao_concluida_titulo">Congratulations! Session Completed! 🎉</string>
+    <string name="sessao_concluida_subtitulo">You dedicated %1$d minutes with full focus on prayer. Your phone screen has been unlocked.</string>
+
+    <!-- Onboarding & Questionnaire -->
+    <string name="objetivos_titulo">What are your main goals?</string>
+    <string name="objetivos_subtitulo">Select all options that apply to you:</string>
+    <string name="momentos_titulo">Preferred Times</string>
+    <string name="momentos_subtitulo">What is the best time for your prayers?</string>
+    <string name="areas_foco_titulo">Focus Areas</string>
+    <string name="areas_foco_subtitulo">Which topics do you want to prioritize first?</string>
+    <string name="meta_diaria_titulo">Daily Goal &amp; Progression Plan</string>
+    <string name="horarios_notificacao_titulo">Notification Schedule</string>
+
+    <!-- Progression Report -->
+    <string name="relatorio_titulo">Progress Projection Report 📊</string>
+    <string name="relatorio_subtitulo">Here is a summary of your choices and projected additional prayer time with Pray Coach:</string>
+    <string name="suas_escolhas">📋 Your Choices:</string>
+    <string name="perspectiva_progresso">Prayer Progress Projection</string>
+    <string name="comecar_plano">START PRAYER PLAN NOW?</string>
+
+    <!-- Dashboard -->
+    <string name="ola_usuario">Hello, %1$s! 🙏</string>
+    <string name="subtitulo_dashboard">Ready to spend time in prayer without distractions?</string>
+    <string name="progresso_diario">Daily Progress</string>
+    <string name="horarios_agendados">Scheduled Times</string>
+    <string name="gerenciar_temas">Manage Prayer Topics (%1$d active)</string>
+    <string name="historico_recente">Recent Prayer History</string>
+    <string name="nenhuma_sessao">No sessions recorded yet. Start your first prayer!</string>
+    <string name="testar_notificacao">🔔 TEST NOTIFICATION WITH ACTION BUTTON</string>
+
+    <!-- Prayer Session -->
+    <string name="sessao_oracao_titulo">Prayer Session</string>
+    <string name="tela_fixada_banner">🔒 LOCKED SCREEN: Stay focused. The screen will unlock once prayer time expires.</string>
+    <string name="escolher_musica">📁 CHOOSE MUSIC FROM DEVICE</string>
+    <string name="alterar_musica">🎵 Change Music: %1$s</string>
+    <string name="musica_ativa">🎵 Music: ACTIVE (%1$s)</string>
+    <string name="musica_desativada">🔇 Background Music: DISABLED</string>
+    <string name="tema_em_foco">Topic in Focus Now: %1$s</string>
+    <string name="direcionamento_biblico">📖 Biblical Guidance:</string>
+    <string name="divisao_tempo_tema">Time Split by Topic (%1$s each):</string>
+
+    <!-- AdMob Monetization -->
+    <string name="abencoar_app_titulo">Bless Pray Coach 🙏</string>
+    <string name="abencoar_app_texto">You completed this prayer session with the app\'s help. Your next prayer session will be at %1$s in %2$s.</string>
+    <string name="pergunta_anuncio">Would you bless our app by watching a rewarded ad?</string>
+    <string name="sim_assistir_anuncio">YES, WATCH AD</string>
+    <string name="nao_agora_nao">NO, NOT NOW</string>
+    <string name="obrigado_generosidade">God bless your generosity! Your support keeps Pray Coach active to bless more lives.</string>
+    <string name="obrigado_uso">Thank you for using Pray Coach! May God richly bless your day.</string>
 </resources>
