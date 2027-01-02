@@ -9,9 +9,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 /**
- * Estado da tela de Onboarding/Questionário de Escolhas.
+ * Estado da tela de Onboarding/Questionário e Relatório de Progressão.
  */
 data class EstadoOnboarding(
     val etapaAtual: Int = 0,
@@ -22,15 +26,50 @@ data class EstadoOnboarding(
     val objetivoMinutosDiarios: Int = 30,
     val frequenciaDiaria: Int = 3,
     val horariosAgendados: List<String> = listOf("05:00", "12:30", "19:30"),
+    val incrementoMinutosPorSessao: Int = 5,
+    val diasPlanoProgressao: Int = 30,
     val onboardingConcluido: Boolean = false
 ) {
-    // Calcula automaticamente os minutos por sessão dividindo o tempo total pela frequência
+    // Minutos iniciais por sessão
     val tempoPorSessaoMinutos: Int
         get() = if (frequenciaDiaria > 0) objetivoMinutosDiarios / frequenciaDiaria else objetivoMinutosDiarios
+
+    // Incremento diário total (incremento por sessão * frequência de sessões no dia)
+    val incrementoDiarioTotal: Int
+        get() = incrementoMinutosPorSessao * frequenciaDiaria
+
+    // Total de minutos adicionais acumulados ao longo do plano
+    val totalMinutosAdicionaisNoPlano: Int
+        get() = incrementoDiarioTotal * diasPlanoProgressao
+
+    // Formatação em Horas e Minutos do total acumulado (ex: 450 min -> 7h 30m)
+    val totalHorasAdicionaisFormatado: String
+        get() {
+            val horas = totalMinutosAdicionaisNoPlano / 60
+            val minutosRestantes = totalMinutosAdicionaisNoPlano % 60
+            return if (minutosRestantes > 0) "${horas}h ${minutosRestantes}min" else "${horas}h"
+        }
+
+    // Tempo por sessão no último dia do plano
+    val tempoFinalPorSessao: Int
+        get() = tempoPorSessaoMinutos + (incrementoMinutosPorSessao * diasPlanoProgressao)
+
+    // Tempo total diário de oração no último dia do plano
+    val tempoFinalDiarioTotal: Int
+        get() = tempoFinalPorSessao * frequenciaDiaria
+
+    // Data de término do plano
+    val dataFinalFormatada: String
+        get() {
+            val cal = Calendar.getInstance().apply {
+                add(Calendar.DAY_OF_YEAR, diasPlanoProgressao)
+            }
+            return SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(cal.time)
+        }
 }
 
 /**
- * ViewModel responsável por gerenciar a lógica do questionário e salvamento do perfil do usuário.
+ * ViewModel responsável pela lógica do questionário, plano de progressão e salvamento do perfil.
  */
 class OnboardingViewModel(
     private val repositorioOracao: RepositorioOracao
@@ -85,7 +124,6 @@ class OnboardingViewModel(
 
     fun atualizarFrequenciaDiaria(frequencia: Int) {
         _estadoUi.update { estado ->
-            // Gera sugestões de horários padrão de acordo com a frequência
             val novosHorarios = when (frequencia) {
                 1 -> listOf("07:00")
                 2 -> listOf("07:00", "19:00")
@@ -98,6 +136,14 @@ class OnboardingViewModel(
                 horariosAgendados = novosHorarios
             )
         }
+    }
+
+    fun atualizarIncrementoMinutosPorSessao(incremento: Int) {
+        _estadoUi.update { it.copy(incrementoMinutosPorSessao = incremento) }
+    }
+
+    fun atualizarDiasPlanoProgressao(dias: Int) {
+        _estadoUi.update { it.copy(diasPlanoProgressao = dias) }
     }
 
     fun atualizarHorarioItem(posicao: Int, novoHorario: String) {
@@ -118,7 +164,7 @@ class OnboardingViewModel(
         _estadoUi.update { it.copy(etapaAtual = (it.etapaAtual - 1).coerceAtLeast(0)) }
     }
 
-    fun concluirOnboarding(aoConcluir: () -> Unit) {
+    fun concluirEIniciarPlano(aoConcluir: () -> Unit) {
         viewModelScope.launch {
             val estado = _estadoUi.value
             val stringRespostas = "Objetivos: ${estado.objetivosSelecionados.joinToString()}; Momentos: ${estado.momentosSelecionados.joinToString()}; Areas: ${estado.areasSelecionadas.joinToString()}"
@@ -130,7 +176,10 @@ class OnboardingViewModel(
                 tempoPorSessaoMinutos = estado.tempoPorSessaoMinutos,
                 horariosAgendados = estado.horariosAgendados.joinToString(","),
                 respostasQuestionario = stringRespostas,
-                onboardingConcluido = true
+                onboardingConcluido = true,
+                incrementoMinutosPorSessao = estado.incrementoMinutosPorSessao,
+                diasPlanoProgressao = estado.diasPlanoProgressao,
+                dataInicioPlano = System.currentTimeMillis()
             )
             repositorioOracao.salvarPerfil(perfil)
             _estadoUi.update { it.copy(onboardingConcluido = true) }

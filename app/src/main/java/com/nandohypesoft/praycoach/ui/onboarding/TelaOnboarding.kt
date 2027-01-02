@@ -1,6 +1,5 @@
 package com.nandohypesoft.praycoach.ui.onboarding
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,9 +16,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
@@ -30,11 +31,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -48,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Tela principal do Onboarding / Questionário de Escolhas do Usuário.
+ * Tela principal do Onboarding / Questionário e Relatório de Progressão.
  */
 @Composable
 fun TelaOnboarding(
@@ -56,7 +54,7 @@ fun TelaOnboarding(
     aoConcluirOnboarding: () -> Unit
 ) {
     val estadoUi by viewModel.estadoUi.collectAsState()
-    val totalEtapas = 5
+    val totalEtapas = 6
     val progresso = (estadoUi.etapaAtual + 1) / totalEtapas.toFloat()
 
     Scaffold(
@@ -124,40 +122,42 @@ fun TelaOnboarding(
                         3 -> EtapaProgressaoETempo(
                             objetivoMinutosDiarios = estadoUi.objetivoMinutosDiarios,
                             frequenciaDiaria = estadoUi.frequenciaDiaria,
-                            tempoPorSessaoMinutos = estadoUi.tempoPorSessaoMinutos,
+                            incrementoMinutos = estadoUi.incrementoMinutosPorSessao,
+                            diasPlano = estadoUi.diasPlanoProgressao,
                             aoMudarMinutos = { viewModel.atualizarObjetivoMinutos(it) },
-                            aoMudarFrequencia = { viewModel.atualizarFrequenciaDiaria(it) }
+                            aoMudarFrequencia = { viewModel.atualizarFrequenciaDiaria(it) },
+                            aoMudarIncremento = { viewModel.atualizarIncrementoMinutosPorSessao(it) },
+                            aoMudarDiasPlano = { viewModel.atualizarDiasPlanoProgressao(it) }
                         )
                         4 -> EtapaHorariosEPermissoes(
                             horarios = estadoUi.horariosAgendados,
-                            frequencia = estadoUi.frequenciaDiaria,
                             tempoPorSessao = estadoUi.tempoPorSessaoMinutos,
                             aoMudarHorario = { pos, hr -> viewModel.atualizarHorarioItem(pos, hr) }
+                        )
+                        5 -> EtapaRelatorioEConfirmacao(
+                            estado = estadoUi,
+                            aoConfirmar = { viewModel.concluirEIniciarPlano(aoConcluirOnboarding) }
                         )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Botão de Avançar / Concluir
-                Button(
-                    onClick = {
-                        if (estadoUi.etapaAtual < totalEtapas - 1) {
-                            viewModel.avancarEtapa()
-                        } else {
-                            viewModel.concluirOnboarding(aoConcluirOnboarding)
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = if (estadoUi.etapaAtual < totalEtapas - 1) "Avançar" else "Concluir e Iniciar Plano",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                // Botão de Navegação Inferior
+                if (estadoUi.etapaAtual < totalEtapas - 1) {
+                    Button(
+                        onClick = { viewModel.avancarEtapa() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = "Avançar",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
@@ -341,35 +341,40 @@ private fun EtapaQuestionarioMomentosEAreas(
 private fun EtapaProgressaoETempo(
     objetivoMinutosDiarios: Int,
     frequenciaDiaria: Int,
-    tempoPorSessaoMinutos: Int,
+    incrementoMinutos: Int,
+    diasPlano: Int,
     aoMudarMinutos: (Int) -> Unit,
-    aoMudarFrequencia: (Int) -> Unit
+    aoMudarFrequencia: (Int) -> Unit,
+    aoMudarIncremento: (Int) -> Unit,
+    aoMudarDiasPlano: (Int) -> Unit
 ) {
     val opcoesTempoMinutos = listOf(15, 30, 45, 60, 90)
     val opcoesFrequencia = listOf(1, 2, 3, 4)
+    val opcoesIncremento = listOf(1, 2, 5, 10)
+    val opcoesDias = listOf(7, 14, 30, 60)
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Meta Diária e Frequência",
+            text = "Meta Diária e Plano de Progressão",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Escolha quanto tempo total por dia e em quantas vezes deseja dividir sua oração.",
+            text = "Configure quanto tempo deseja orar inicialmente e o ritmo de aumento diário:",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 16.dp)
+            modifier = Modifier.padding(bottom = 12.dp)
         )
 
         Text(
-            text = "Tempo Total Diário Desejado:",
-            style = MaterialTheme.typography.titleMedium,
+            text = "Tempo Total Diário Inicial:",
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
+                .padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             opcoesTempoMinutos.forEach { min ->
@@ -386,7 +391,7 @@ private fun EtapaProgressaoETempo(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 12.dp),
+                            .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -399,17 +404,17 @@ private fun EtapaProgressaoETempo(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Text(
             text = "Frequência Diária (Vezes ao Dia):",
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
+                .padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             opcoesFrequencia.forEach { freq ->
@@ -417,7 +422,7 @@ private fun EtapaProgressaoETempo(
                 Card(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 4.dp)
+                        .padding(horizontal = 2.dp)
                         .clickable { aoMudarFrequencia(freq) },
                     colors = CardDefaults.cardColors(
                         containerColor = if (selecionado) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surfaceVariant
@@ -426,7 +431,7 @@ private fun EtapaProgressaoETempo(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 12.dp),
+                            .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -439,48 +444,84 @@ private fun EtapaProgressaoETempo(
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // Card com o cálculo automático
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer
-            ),
-            shape = RoundedCornerShape(16.dp)
+        Text(
+            text = "Quanto tempo adicionar a CADA período por dia?",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Schedule,
-                        contentDescription = "Cálculo Automático",
-                        tint = MaterialTheme.colorScheme.onTertiaryContainer
+            opcoesIncremento.forEach { inc ->
+                val selecionado = incrementoMinutos == inc
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 2.dp)
+                        .clickable { aoMudarIncremento(inc) },
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (selecionado) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.surfaceVariant
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Divisão Automática do Pray Coach",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "+${inc}m / período",
+                            fontWeight = FontWeight.Bold,
+                            color = if (selecionado) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Com $objetivoMinutosDiarios minutos totais divididos em $frequenciaDiaria sessões diárias, você fará cada oração com duração exata de:",
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "$tempoPorSessaoMinutos MINUTOS POR SESSÃO",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = "Duração Total do Plano de Progressão:",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            opcoesDias.forEach { d ->
+                val selecionado = diasPlano == d
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 2.dp)
+                        .clickable { aoMudarDiasPlano(d) },
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (selecionado) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "${d} Dias",
+                            fontWeight = FontWeight.Bold,
+                            color = if (selecionado) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
     }
@@ -489,7 +530,6 @@ private fun EtapaProgressaoETempo(
 @Composable
 private fun EtapaHorariosEPermissoes(
     horarios: List<String>,
-    frequencia: Int,
     tempoPorSessao: Int,
     aoMudarHorario: (Int, String) -> Unit
 ) {
@@ -521,42 +561,127 @@ private fun EtapaHorariosEPermissoes(
                 shape = RoundedCornerShape(12.dp)
             )
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(20.dp))
+@Composable
+private fun EtapaRelatorioEConfirmacao(
+    estado: EstadoOnboarding,
+    aoConfirmar: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "Relatório e Perspectiva de Progresso 📊",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = "Confira o resumo das suas escolhas e a projeção de tempo adicional com o Pray Coach:",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 16.dp)
+        )
 
-        // Card informativo sobre Modo Foco
+        // Card de Escolhas Gerais
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer
-            ),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             shape = RoundedCornerShape(16.dp)
         ) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Lock,
-                    contentDescription = "Modo Foco",
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(end = 12.dp)
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "📋 Suas Escolhas:",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
                 )
-                Column {
-                    Text(
-                        text = "Modo Foco e Bloqueio de Apps",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Durante a sessão de oração, o aplicativo protegerá sua atenção bloqueando aplicativos e distrações. O uso normal só é liberado após o término do tempo de oração.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(text = "• Nome: ${estado.nomeUsuario.ifBlank { "Praticante" }}")
+                Text(text = "• Frequência: ${estado.frequenciaDiaria}x vezes ao dia (${estado.horariosAgendados.joinToString(", ")})")
+                Text(text = "• Tempo Inicial por Sessão: ${estado.tempoPorSessaoMinutos} minutos (${estado.objetivoMinutosDiarios} min/dia)")
+                if (estado.areasSelecionadas.isNotEmpty()) {
+                    Text(text = "• Áreas de Foco: ${estado.areasSelecionadas.joinToString(", ")}")
                 }
             }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Card de Projeção de Progresso Detalhado
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.TrendingUp,
+                        contentDescription = "Projeção de Progresso",
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Perspectiva de Progresso de Oração",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = "Você selecionou uma progressão de +${estado.incrementoMinutosPorSessao} minutos por período de oração, sendo ${estado.frequenciaDiaria} períodos diários.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "• Aumento diário acumulado: +${estado.incrementoDiarioTotal} minutos por dia.",
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+                Text(
+                    text = "• Progresso total em ${estado.diasPlanoProgressao} dias (até ${estado.dataFinalFormatada}): +${estado.totalMinutosAdicionaisNoPlano} minutos de oração (${estado.totalHorasAdicionaisFormatado} adicionais!).",
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "No final do plano, você estará dedicando ${estado.tempoFinalPorSessao} minutos por sessão (${estado.tempoFinalDiarioTotal} minutos totais diários) com foco total em Deus!",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Botão Final de Confirmação
+        Button(
+            onClick = aoConfirmar,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary
+            )
+        ) {
+            Icon(Icons.Default.PlayArrow, contentDescription = "Iniciar")
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "COMEÇAR AGORA O PLANO DE ORAÇÃO?",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }

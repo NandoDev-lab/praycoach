@@ -4,7 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /**
- * Entidade que armazena o perfil e as preferências de oração do usuário.
+ * Entidade que armazena o perfil, preferências e metas de progressão de oração do usuário.
  */
 @Entity(tableName = "perfil_usuario")
 data class PerfilUsuario(
@@ -16,5 +16,8 @@ data class PerfilUsuario(
     val tempoPorSessaoMinutos: Int = 10,
     val horariosAgendados: String = "05:00,12:30,19:30",
     val respostasQuestionario: String = "",
-    val onboardingConcluido: Boolean = false
+    val onboardingConcluido: Boolean = false,
+    val incrementoMinutosPorSessao: Int = 5,
+    val diasPlanoProgressao: Int = 30,
+    val dataInicioPlano: Long = System.currentTimeMillis()
 )
