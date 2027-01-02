@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import com.nandohypesoft.praycoach.MainActivity
 import com.nandohypesoft.praycoach.R
@@ -18,12 +19,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Serviço em primeiro plano que mantém o modo foco ativo e monitora o uso do dispositivo durante a oração.
+ * Serviço em primeiro plano responsável por manter o Modo Foco estrito ativado.
  */
 class ServicoModoFoco : Service() {
 
@@ -57,7 +56,7 @@ class ServicoModoFoco : Service() {
         }
 
         val intentSessao = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
             putExtra("ABRIR_MODO_FOCO", true)
         }
 
@@ -70,17 +69,18 @@ class ServicoModoFoco : Service() {
 
         val notificacao: Notification = NotificationCompat.Builder(this, CANAL_FOCO_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("🔒 Pray Coach: Modo Foco Ativo")
-            .setContentText("Sessão de oração em andamento. Foco total em Deus.")
+            .setContentTitle("🔒 Pray Coach: Modo Foco Estrito Ativo")
+            .setContentText("Dispositivo e aplicativos bloqueados para oração.")
             .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setContentIntent(pendingIntent)
             .build()
 
         startForeground(ID_NOTIFICACAO_FOCO, notificacao)
 
-        // Ativa o Modo Não Perturbe se tiver a permissão
+        // Ativa o Modo Não Perturbe total se tiver permissão
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && gerenciadorNotificacao.isNotificationPolicyAccessGranted) {
-            gerenciadorNotificacao.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+            gerenciadorNotificacao.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_NONE)
         }
     }
 
@@ -96,15 +96,14 @@ class ServicoModoFoco : Service() {
                 val restante = tempoTotalSegundos - segundosDecorridos
                 tempoRestanteSegundos.value = restante
 
-                // Monitoramento de aplicativo em primeiro plano para garantir o foco
-                verificarERecuperarFoco()
+                verificarERecuperarFocoEstrito()
             }
 
             finalizarModoFoco()
         }
     }
 
-    private fun verificarERecuperarFoco() {
+    private fun verificarERecuperarFocoEstrito() {
         if (!modoFocoAtivo) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -118,9 +117,8 @@ class ServicoModoFoco : Service() {
             if (!stats.isNullOrEmpty()) {
                 val appMaisRecente = stats.maxByOrNull { it.lastTimeUsed }
                 if (appMaisRecente != null && appMaisRecente.packageName != packageName) {
-                    // Se o usuário tentar abrir outro aplicativo, traz a tela de oração de volta para frente!
                     val intentRedirecionar = Intent(this, MainActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
                         putExtra("ABRIR_MODO_FOCO", true)
                     }
                     startActivity(intentRedirecionar)
@@ -155,5 +153,13 @@ class ServicoModoFoco : Service() {
             private set
 
         val tempoRestanteSegundos = MutableStateFlow(0)
+
+        fun verificarModoAviaoAtivo(contexto: Context): Boolean {
+            return try {
+                Settings.Global.getInt(contexto.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) != 0
+            } catch (e: Exception) {
+                false
+            }
+        }
     }
 }

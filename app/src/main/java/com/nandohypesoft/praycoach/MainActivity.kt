@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -42,15 +43,13 @@ import kotlinx.coroutines.withContext
 
 /**
  * Activity principal do aplicativo Pray Coach.
- * Gerencia a solicitação de permissões de notificação, modo foco e navegação.
+ * Gerencia a solicitação de permissões de notificação, modo foco estrito (Lock Task) e navegação.
  */
 class MainActivity : ComponentActivity() {
 
     private val solicitarPermissaoNotificacao = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { concedida ->
-        // Permissão concedida ou negada
-    }
+    ) { _ -> }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -138,7 +137,12 @@ class MainActivity : ComponentActivity() {
                                 }
                                 TelaSessaoOracao(
                                     viewModel = sessaoViewModel,
-                                    aoVoltar = { navController.popBackStack() }
+                                    aoVoltar = {
+                                        desativarBloqueioEstritoLockTask()
+                                        navController.popBackStack()
+                                    },
+                                    aoAtivarLockTask = { ativarBloqueioEstritoLockTask() },
+                                    aoDesativarLockTask = { desativarBloqueioEstritoLockTask() }
                                 )
                             }
 
@@ -153,6 +157,24 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    fun ativarBloqueioEstritoLockTask() {
+        try {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            startLockTask()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    fun desativarBloqueioEstritoLockTask() {
+        try {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            stopLockTask()
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 

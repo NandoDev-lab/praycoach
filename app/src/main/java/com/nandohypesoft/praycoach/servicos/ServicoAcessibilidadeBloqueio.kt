@@ -1,12 +1,14 @@
 package com.nandohypesoft.praycoach.servicos
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.content.Intent
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import com.nandohypesoft.praycoach.MainActivity
 
 /**
- * Serviço de Acessibilidade que impede a navegação para outros aplicativos durante o Modo Foco em Oração.
+ * Serviço de Acessibilidade responsável por bloquear estritamente a saída do aplicativo Pray Coach durante o Modo Foco.
  */
 class ServicoAcessibilidadeBloqueio : AccessibilityService() {
 
@@ -16,11 +18,13 @@ class ServicoAcessibilidadeBloqueio : AccessibilityService() {
         if (ServicoModoFoco.modoFocoAtivo) {
             val pacoteAtual = evento.packageName?.toString() ?: return
 
-            // Se o aplicativo aberto não for o Pray Coach nem a interface de sistema/teclado essencial
+            // Se o usuário tentar abrir qualquer outro aplicativo ou painel durante a oração
             if (pacoteAtual != packageName && !pacoteAtual.contains("inputmethod")) {
-                // Redireciona imediatamente de volta para a tela de oração
+                // Executa ação para voltar ao início ou trazer a tela de oração de volta para frente imediatamente
+                performGlobalAction(GLOBAL_ACTION_HOME)
+
                 val intentFoco = Intent(this, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
                     putExtra("ABRIR_MODO_FOCO", true)
                 }
                 startActivity(intentFoco)
@@ -28,7 +32,16 @@ class ServicoAcessibilidadeBloqueio : AccessibilityService() {
         }
     }
 
-    override fun onInterrupt() {
-        // Método exigido pela classe AccessibilityService
+    override fun onInterrupt() {}
+
+    companion object {
+        fun verificarServicoAtivo(contexto: Context): Boolean {
+            val servicoNome = "${contexto.packageName}/${ServicoAcessibilidadeBloqueio::class.java.canonicalName}"
+            val servicosHabilitados = Settings.Secure.getString(
+                contexto.contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            ) ?: return false
+            return servicosHabilitados.contains(servicoNome)
+        }
     }
 }
