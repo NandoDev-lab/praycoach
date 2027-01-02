@@ -12,7 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Gerenciador responsável por emitir bips sonoros e reproduzir músicas personalizadas do armazenamento interno.
+ * Gerenciador responsável por emitir bips sonoros nítidos e reproduzir áudio do dispositivo.
  */
 object GerenciadorAudio {
 
@@ -28,31 +28,37 @@ object GerenciadorAudio {
 
     private fun obterToneGenerator(): ToneGenerator {
         if (toneGenerator == null) {
-            toneGenerator = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 90)
+            // Utiliza o canal STREAM_MUSIC com volume máximo (100) para garantir que o bip seja audível
+            toneGenerator = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
         }
         return toneGenerator!!
     }
 
     /**
-     * Emite 1 bip sonoro ao mudar de tema no cronômetro.
+     * Emite bips sonoros nítidos ao mudar de tema no cronômetro.
      */
     fun tocarBipTrocaTema() {
-        try {
-            obterToneGenerator().startTone(ToneGenerator.TONE_PROP_BEEP, 250)
-        } catch (e: Exception) {
-            e.printStackTrace()
+        CoroutineScope(Dispatchers.Default).launch {
+            try {
+                // Toca 2 bips curtos nítidos indicando a troca de tema
+                obterToneGenerator().startTone(ToneGenerator.TONE_PROP_BEEP, 200)
+                delay(150)
+                obterToneGenerator().startTone(ToneGenerator.TONE_PROP_BEEP, 200)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 
     /**
-     * Emite 3 bips sonoros ao finalizar o período total de oração.
+     * Emite 3 bips sonoros nítidos ao finalizar o período total de oração.
      */
     fun tocarBipsFinalizacao(escopo: CoroutineScope) {
         escopo.launch(Dispatchers.Default) {
             try {
                 repeat(3) {
-                    obterToneGenerator().startTone(ToneGenerator.TONE_PROP_BEEP2, 200)
-                    delay(350)
+                    obterToneGenerator().startTone(ToneGenerator.TONE_SUP_PIP, 300)
+                    delay(300)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -65,12 +71,9 @@ object GerenciadorAudio {
      */
     fun definirMusicaCustomizada(contexto: Context, uri: Uri) {
         try {
-            // Solicita permissão persistente de leitura da URI selecionada
             val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
             contexto.contentResolver.takePersistableUriPermission(uri, flags)
-        } catch (e: Exception) {
-            // Ignora se não for persistente
-        }
+        } catch (_: Exception) {}
 
         uriMusicaSelecionada = uri
         nomeMusicaSelecionada = extrairNomeDoArquivo(contexto, uri)
@@ -87,7 +90,7 @@ object GerenciadorAudio {
             mediaPlayerMusicaFundo = MediaPlayer().apply {
                 setDataSource(contexto, uri)
                 isLooping = true
-                setVolume(0.35f, 0.35f)
+                setVolume(0.20f, 0.20f)
                 prepare()
                 start()
             }

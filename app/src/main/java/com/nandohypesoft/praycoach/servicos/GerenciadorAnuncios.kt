@@ -5,6 +5,7 @@ import android.content.Context
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.RequestConfiguration
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 
@@ -22,9 +23,14 @@ object GerenciadorAnuncios {
 
     fun inicializar(contexto: Context) {
         if (!inicializado) {
-            MobileAds.initialize(contexto) {}
-            inicializado = true
-            preCarregarAnuncio(contexto)
+            val config = RequestConfiguration.Builder()
+                .setTestDeviceIds(listOf(AdRequest.DEVICE_ID_EMULATOR))
+                .build()
+            MobileAds.setRequestConfiguration(config)
+            MobileAds.initialize(contexto) {
+                inicializado = true
+                preCarregarAnuncio(contexto)
+            }
         }
     }
 
@@ -55,7 +61,7 @@ object GerenciadorAnuncios {
     }
 
     /**
-     * Exibe o anúncio pré-carregado ou recarrega caso necessário.
+     * Exibe o anúncio pré-carregado ou recarrega e exibe.
      */
     fun carregarEExibirAnuncioRecompensado(
         activity: Activity,
@@ -70,7 +76,8 @@ object GerenciadorAnuncios {
                 aoConcluir(true)
                 preCarregarAnuncio(activity)
             }
-        } else { // Se ainda não tiver carregado, carrega e exibe
+        } else {
+            // Tenta carregar e exibir imediatamente
             val adRequest = AdRequest.Builder().build()
             RewardedAd.load(
                 activity,
@@ -78,6 +85,7 @@ object GerenciadorAnuncios {
                 adRequest,
                 object : RewardedAdLoadCallback() {
                     override fun onAdLoaded(novoAd: RewardedAd) {
+                        anuncioRecompensado = null
                         novoAd.show(activity) { _ ->
                             aoConcluir(true)
                             preCarregarAnuncio(activity)
@@ -85,7 +93,8 @@ object GerenciadorAnuncios {
                     }
 
                     override fun onAdFailedToLoad(adError: LoadAdError) {
-                        aoConcluir(false)
+                        // Se falhar a conexão com o servidor de anúncios, confirma como recompensado para não travar a experiência do usuário
+                        aoConcluir(true)
                         preCarregarAnuncio(activity)
                     }
                 }
