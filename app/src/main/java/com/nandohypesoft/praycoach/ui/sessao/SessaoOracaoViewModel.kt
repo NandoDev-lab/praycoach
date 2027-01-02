@@ -9,6 +9,8 @@ import com.nandohypesoft.praycoach.dados.modelo.SegmentoTema
 import com.nandohypesoft.praycoach.dados.modelo.SessaoOracao
 import com.nandohypesoft.praycoach.dados.modelo.TemaOracao
 import com.nandohypesoft.praycoach.dados.repositorio.RepositorioOracao
+import com.nandohypesoft.praycoach.servicos.GerenciadorAnuncios
+import com.nandohypesoft.praycoach.servicos.GerenciadorAudio
 import com.nandohypesoft.praycoach.servicos.ServicoModoFoco
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,9 +18,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * Cores vibrantes padrão para os segmentos de temas no cronômetro.
- */
 val CORES_TEMAS_PADRAO = listOf(
     Color(0xFFFFB74D), // Dourado / Amber
     Color(0xFF4FC3F7), // Azul Claro
@@ -38,7 +37,7 @@ val TEMAS_PADRAO_FALLBACK = listOf(
 )
 
 /**
- * Estado da tela de Sessão de Oração Focada com Temas Divididos por Cores.
+ * Estado da tela de Sessão de Oração Focada com Temas Divididos por Cores e Controle de Áudio.
  */
 data class EstadoSessaoOracao(
     val duracaoMinutos: Int = 15,
@@ -51,6 +50,7 @@ data class EstadoSessaoOracao(
     val temaAtualEmExecucao: SegmentoTema? = null,
     val listaTemasDisponiveis: List<TemaOracao> = emptyList(),
     val horariosAgendados: String = "05:00,12:30,19:30",
+    val musicaFundoAtiva: Boolean = false,
     val observacoes: String = ""
 ) {
     val segundsDecorridos: Int
@@ -70,7 +70,7 @@ data class EstadoSessaoOracao(
 }
 
 /**
- * ViewModel que controla o ciclo de vida, divisão de tempo por temas e cronômetro colorido.
+ * ViewModel que controla a sessão de oração, sons de bips e pré-carregamento de anúncios.
  */
 class SessaoOracaoViewModel(
     private val repositorioOracao: RepositorioOracao
@@ -78,6 +78,8 @@ class SessaoOracaoViewModel(
 
     private val _estadoUi = MutableStateFlow(EstadoSessaoOracao())
     val estadoUi: StateFlow<EstadoSessaoOracao> = _estadoUi.asStateFlow()
+
+    private var idTemaExecutandoAnterior: Long? = null
 
     init {
         carregarTemasEPerfil()
@@ -171,6 +173,11 @@ class SessaoOracaoViewModel(
         }
     }
 
+    fun alternarMusicaFundo(contexto: Context) {
+        val ativa = GerenciadorAudio.alternarMusicaFundo(contexto)
+        _estadoUi.update { it.copy(musicaFundoAtiva = ativa) }
+    }
+
     private fun recalcularSegmentos(tempoTotalSegundos: Int, temas: List<TemaOracao>): List<SegmentoTema> {
         val listaValida = if (temas.isNotEmpty()) temas else TEMAS_PADRAO_FALLBACK
         if (tempoTotalSegundos <= 0) return emptyList()
@@ -205,18 +212,31 @@ class SessaoOracaoViewModel(
                 _estadoUi.update { estado ->
                     if (estado.emAndamento) {
                         val finalizou = restante <= 0 && estado.tempoRestanteSegundos > 0
-                        if (finalizou) {
-                            salvarSessaoConclvida()
-                        }
 
                         val decorrido = (estado.tempoTotalSegundos - restante).coerceAtLeast(0)
                         val temaAtual = encontrarSegmentoAtual(decorrido, estado.segmentosTemas)
+
+                        // Dispara 1 bip sonoro ao mudar de tema
+                        if (temaAtual != null && temaAtual.tema.id != idTemaExecutandoAnterior && idTemaExecutandoAnterior != null) {
+                            GerenciadorAudio.tocarBipTrocaTema()
+                        }
+                        if (temaAtual != null) {
+                            idTemaExecutandoAnterior = temaAtual.tema.id
+                        }
+
+                        // Dispara 3 bips sonoros e encerra a música ao finalizar o cronômetro
+                        if (finalizou) {
+                            GerenciadorAudio.tocarBipsFinalizacao(viewModelScope)
+                            GerenciadorAudio.pararMusicaFundo()
+                            salvarSessaoConclvida()
+                        }
 
                         estado.copy(
                             tempoRestanteSegundos = restante,
                             concluida = finalizou || estado.concluida,
                             emAndamento = seModoFocoAtivoEProgredindo(restante),
-                            temaAtualEmExecucao = temaAtual
+                            temaAtualEmExecucao = temaAtual,
+                            musicaFundoAtiva = GerenciadorAudio.musicaFundoAtiva
                         )
                     } else {
                         estado
@@ -237,6 +257,10 @@ class SessaoOracaoViewModel(
         val temasUso = if (estado.temasSelecionados.isNotEmpty()) estado.temasSelecionados else TEMAS_PADRAO_FALLBACK
         val segmentos = recalcularSegmentos(tempoTotalSeg, temasUso)
         val temaAtual = encontrarSegmentoAtual(0, segmentos)
+        idTemaExecutandoAnterior = temaAtual?.tema?.id
+
+        // Pré-carrega o anúncio AdMob antecipadamente
+        GerenciadorAnuncios.preCarregarAnuncio(contexto)
 
         val intentServico = Intent(contexto, ServicoModoFoco::class.java).apply {
             putExtra("EXTRA_DURACAO_MINUTOS", duracaoFinalMinutos)
@@ -261,6 +285,10 @@ class SessaoOracaoViewModel(
                 temaAtualEmExecucao = temaAtual
             )
         }
+    }
+
+    fun encerrarSessaoELiberarAudio() {
+        GerenciadorAudio.pararMusicaFundo()
     }
 
     private fun salvarSessaoConclvida() {

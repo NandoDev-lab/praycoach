@@ -22,6 +22,8 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -31,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -52,7 +55,7 @@ import com.nandohypesoft.praycoach.ui.sessao.componentes.CronometroMultiColorido
 import com.nandohypesoft.praycoach.ui.sessao.componentes.DialogoMonetizacaoOpcional
 
 /**
- * Tela da Sessão de Oração Focada com Cronômetro Multi-Colorido e Modal de Monetização Opcional.
+ * Tela da Sessão de Oração Focada com Cronômetro Multi-Colorido, Música de Fundo e Fixação de Tela.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,7 +70,7 @@ fun TelaSessaoOracao(
     val temaAtual = estadoUi.temaAtualEmExecucao?.tema
     var exibindoModalMonetizacao by remember { mutableStateOf(false) }
 
-    // Intercepta o botão Voltar durante a oração ativa
+    // Intercepta e desativa o botão Voltar durante a oração ativa
     BackHandler(enabled = estadoUi.emAndamento) {}
 
     LaunchedEffect(estadoUi.emAndamento, estadoUi.concluida) {
@@ -79,13 +82,19 @@ fun TelaSessaoOracao(
         }
     }
 
+    val executarVoltarSeguro = {
+        viewModel.encerrarSessaoELiberarAudio()
+        aoDesativarLockTask()
+        aoVoltar()
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Sessão de Oração", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     if (!estadoUi.emAndamento) {
-                        IconButton(onClick = aoVoltar) {
+                        IconButton(onClick = { executarVoltarSeguro() }) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "Voltar")
                         }
                     }
@@ -152,6 +161,29 @@ fun TelaSessaoOracao(
                         segmentoAtual = estadoUi.temaAtualEmExecucao,
                         emAndamento = estadoUi.emAndamento
                     )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Botão para Alternar Música de Fundo
+                    OutlinedButton(
+                        onClick = { viewModel.alternarMusicaFundo(contexto) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (estadoUi.musicaFundoAtiva) Icons.Default.MusicNote else Icons.Default.MusicOff,
+                            contentDescription = "Música de Fundo",
+                            tint = if (estadoUi.musicaFundoAtiva) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (estadoUi.musicaFundoAtiva) "🎵 Música de Fundo: ATIVA" else "🔇 Música de Fundo: DESATIVADA",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -285,7 +317,7 @@ fun TelaSessaoOracao(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // Botão de Ação (Iniciar ou Voltar)
+                // Botão de Ação (Iniciar ou Voltar ao Dashboard)
                 if (!estadoUi.emAndamento && !estadoUi.concluida) {
                     Button(
                         onClick = {
@@ -307,10 +339,7 @@ fun TelaSessaoOracao(
                     }
                 } else if (estadoUi.concluida) {
                     Button(
-                        onClick = {
-                            aoDesativarLockTask()
-                            aoVoltar()
-                        },
+                        onClick = { executarVoltarSeguro() },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp),
@@ -327,7 +356,7 @@ fun TelaSessaoOracao(
         }
     }
 
-    // Modal de Monetização Opcional (Anúncio Recompensado AdMob) ao término da oração
+    // Modal de Monetização Opcional (Anúncio Recompensado AdMob Pré-Carregado)
     if (exibindoModalMonetizacao && contexto is Activity) {
         DialogoMonetizacaoOpcional(
             activity = contexto,
