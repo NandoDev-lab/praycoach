@@ -1,15 +1,10 @@
 package com.nandohypesoft.praycoach.ui.sessao
 
-import android.content.Intent
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,12 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.AirplanemodeActive
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
@@ -37,9 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -48,19 +39,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nandohypesoft.praycoach.servicos.ServicoAcessibilidadeBloqueio
 import com.nandohypesoft.praycoach.ui.sessao.componentes.CronometroMultiColorido
 
 /**
- * Tela da Sessão de Oração Focada com Cronômetro Multi-Colorido Dividido por Temas.
+ * Tela da Sessão de Oração Focada com Cronômetro Multi-Colorido e Fixação de Tela.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelaSessaoOracao(
     viewModel: SessaoOracaoViewModel,
@@ -72,7 +61,7 @@ fun TelaSessaoOracao(
     val contexto = LocalContext.current
     val temaAtual = estadoUi.temaAtualEmExecucao?.tema
 
-    // Intercepta o botão Voltar durante a oração ativa
+    // Intercepta e desativa o botão Voltar durante a oração ativa para impedir a saída
     BackHandler(enabled = estadoUi.emAndamento) {}
 
     LaunchedEffect(estadoUi.emAndamento, estadoUi.concluida) {
@@ -114,7 +103,7 @@ fun TelaSessaoOracao(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    // Banner do Modo Foco
+                    // Banner Informativo da Fixação de Tela
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
@@ -128,15 +117,15 @@ fun TelaSessaoOracao(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Lock,
-                                contentDescription = "Foco Estrito",
+                                contentDescription = "Tela Fixada",
                                 tint = if (estadoUi.emAndamento) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (estadoUi.emAndamento)
-                                    "🔒 MODO FOCO ESTRITO ATIVO: Dispositivo e apps bloqueados!"
+                                    "🔒 TELA FIXADA: Permaneça focado. A tela será liberada assim que o tempo de oração expirar."
                                 else
-                                    "Pronto para iniciar sua sessão de ${estadoUi.duracaoMinutos} minutos dividida por temas.",
+                                    "Sua sessão de ${estadoUi.duracaoMinutos} minutos está pronta. Clique abaixo para iniciar.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = if (estadoUi.emAndamento) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
@@ -250,45 +239,6 @@ fun TelaSessaoOracao(
                                 }
                             }
                         }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-                        // Atalho para Acessibilidade / Aviação
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                val acessibilidadeAtiva = ServicoAcessibilidadeBloqueio.verificarServicoAtivo(contexto)
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (acessibilidadeAtiva) "✅ Bloqueio Acessibilidade: Ativo" else "⚠️ Bloqueio Acessibilidade: Desativado",
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                    if (!acessibilidadeAtiva) {
-                                        OutlinedButton(
-                                            onClick = { contexto.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                                        ) {
-                                            Text("Ativar", fontSize = 12.sp)
-                                        }
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(4.dp))
-                                OutlinedButton(
-                                    onClick = { contexto.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Default.AirplanemodeActive, contentDescription = "Modo Aviação", modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Configurações de Modo Aviação / Internet", fontSize = 12.sp)
-                                }
-                            }
-                        }
                     }
 
                     // Card de Conclusão da Sessão
@@ -316,7 +266,7 @@ fun TelaSessaoOracao(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Você orou por ${estadoUi.temasSelecionados.size} temas com foco total durante ${estadoUi.duracaoMinutos} minutos. Seu celular foi liberado.",
+                                    text = "Você dedicou ${estadoUi.duracaoMinutos} minutos com foco total na oração. A tela do seu celular foi liberada.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     textAlign = TextAlign.Center,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -328,7 +278,7 @@ fun TelaSessaoOracao(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // Botão de ação (Iniciar ou Concluir)
+                // Botão de Ação (Iniciar ou Voltar)
                 if (!estadoUi.emAndamento && !estadoUi.concluida) {
                     Button(
                         onClick = {
@@ -343,8 +293,8 @@ fun TelaSessaoOracao(
                         Icon(Icons.Default.PlayArrow, contentDescription = "Iniciar")
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "INICIAR ORAÇÃO E MODO FOCO ESTRITO",
-                            fontSize = 15.sp,
+                            text = "INICIAR ORAÇÃO (FIXAR TELA)",
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
