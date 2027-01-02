@@ -90,12 +90,12 @@ object GerenciadorNotificacoes {
     fun exibirNotificacaoOracao(contexto: Context, tempoPorSessaoMinutos: Int) {
         criarCanalDeNotificacao(contexto)
 
-        // Intent para abrir o app diretamente na tela da sessão de oração no Modo Foco
         val intentIniciarModoFoco = Intent(contexto, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("ABRIR_MODO_FOCO", true)
             putExtra("INICIAR_SESSAO_AUTOMATICA", true)
             putExtra("TEMPO_MINUTOS", tempoPorSessaoMinutos)
+            putExtra("CANCELAR_NOTIFICACAO", true)
         }
 
         val pendingIntentAcao = PendingIntent.getActivity(
@@ -105,17 +105,15 @@ object GerenciadorNotificacoes {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Construção da notificação com Botão de Ação Direto "INICIAR ORAÇÃO (MODO FOCO)"
         val notificacao = NotificationCompat.Builder(contexto, CANAL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Hora da Sua Oração! 🙏")
-            .setContentText("Sua sessão de $tempoPorSessaoMinutos minutos está agendada. Clique no botão abaixo para iniciar o modo foco.")
+            .setContentText("Sua sessão de $tempoPorSessaoMinutos minutos está pronta. Clique abaixo para iniciar no modo foco.")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setContentIntent(pendingIntentAcao)
             .setFullScreenIntent(pendingIntentAcao, true)
-            // Botão de ação ativo na notificação
             .addAction(
                 R.mipmap.ic_launcher,
                 "▶ INICIAR ORAÇÃO (MODO FOCO)",
@@ -125,5 +123,10 @@ object GerenciadorNotificacoes {
 
         val gerenciador = contexto.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         gerenciador.notify(ID_NOTIFICACAO_LEMBRETE, notificacao)
+    }
+
+    fun cancelarNotificacaoLembrete(contexto: Context) {
+        val gerenciador = contexto.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        gerenciador.cancel(ID_NOTIFICACAO_LEMBRETE)
     }
 }

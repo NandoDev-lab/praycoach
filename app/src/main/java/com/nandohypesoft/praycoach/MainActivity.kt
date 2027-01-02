@@ -1,6 +1,7 @@
 package com.nandohypesoft.praycoach
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -43,7 +44,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Activity principal do aplicativo Pray Coach.
- * Gerencia a solicitação de permissões de notificação, modo foco estrito (Lock Task) e navegação.
+ * Gerencia a solicitação de permissões de notificação, cancelamento do lembrete, modo foco e navegação.
  */
 class MainActivity : ComponentActivity() {
 
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         verificarESolicitarPermissaoNotificacao()
+        processarIntentNotificacao(intent)
 
         val app = application as PrayCoachApplication
         val repositorio = app.repositorioOracao
@@ -63,6 +65,7 @@ class MainActivity : ComponentActivity() {
 
         val abrirModoFocoDireto = intent.getBooleanExtra("ABRIR_MODO_FOCO", false)
         val iniciarSessaoAutomatica = intent.getBooleanExtra("INICIAR_SESSAO_AUTOMATICA", false)
+        val tempoMinutosExtra = intent.getIntExtra("TEMPO_MINUTOS", -1)
 
         setContent {
             PrayCoachTheme {
@@ -130,9 +133,15 @@ class MainActivity : ComponentActivity() {
 
                             composable("sessao") {
                                 val sessaoViewModel: SessaoOracaoViewModel = viewModel(factory = factory)
-                                LaunchedEffect(iniciarSessaoAutomatica) {
+                                LaunchedEffect(tempoMinutosExtra) {
+                                    if (tempoMinutosExtra > 0) {
+                                        sessaoViewModel.definirDuracaoMinutos(tempoMinutosExtra)
+                                    }
                                     if (iniciarSessaoAutomatica) {
-                                        sessaoViewModel.iniciarSessao(this@MainActivity)
+                                        sessaoViewModel.iniciarSessao(
+                                            this@MainActivity,
+                                            if (tempoMinutosExtra > 0) tempoMinutosExtra else null
+                                        )
                                     }
                                 }
                                 TelaSessaoOracao(
@@ -157,6 +166,18 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        processarIntentNotificacao(intent)
+    }
+
+    private fun processarIntentNotificacao(intent: Intent?) {
+        if (intent != null && intent.getBooleanExtra("CANCELAR_NOTIFICACAO", false)) {
+            GerenciadorNotificacoes.cancelarNotificacaoLembrete(this)
         }
     }
 
