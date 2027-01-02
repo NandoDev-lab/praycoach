@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -48,17 +49,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nandohypesoft.praycoach.R
 import com.nandohypesoft.praycoach.dados.modelo.SessaoOracao
+import com.nandohypesoft.praycoach.servicos.GerenciadorIdioma
 import com.nandohypesoft.praycoach.servicos.GerenciadorNotificacoes
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * Tela principal de acompanhamento de progresso e atalhos do Pray Coach.
+ * Tela principal de acompanhamento de progresso e atalhos do Pray Coach com seletor de idioma.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,12 +75,27 @@ fun TelaDashboard(
     val estadoUi by viewModel.estadoUi.collectAsState()
     val perfil = estadoUi.perfil
     val contexto = LocalContext.current
+    val idiomaAtual = GerenciadorIdioma.obterIdiomaAtual(contexto)
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Pray Coach", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold) },
                 actions = {
+                    // Botão Ativador / Seletor de Idioma (🌐 PT / EN)
+                    TextButton(
+                        onClick = {
+                            val novoIdioma = if (idiomaAtual == "en") "pt-BR" else "en"
+                            GerenciadorIdioma.alterarIdioma(contexto, novoIdioma)
+                        }
+                    ) {
+                        Text(
+                            text = if (idiomaAtual == "en") "🌐 EN" else "🌐 PT",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
                     IconButton(onClick = aoAbrirConfiguracoes) {
                         Icon(Icons.Default.Settings, contentDescription = "Configurações")
                     }
@@ -101,13 +120,13 @@ fun TelaDashboard(
                     // Saudação ao Usuário
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Olá, ${perfil?.nome ?: "Praticante"}! 🙏",
+                        text = stringResource(R.string.ola_usuario, perfil?.nome ?: "Praticante"),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "Pronto para dedicar seu tempo em oração sem distrações?",
+                        text = stringResource(R.string.subtitulo_dashboard),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -130,7 +149,7 @@ fun TelaDashboard(
                             ) {
                                 Column {
                                     Text(
-                                        text = "Progresso Diário",
+                                        text = stringResource(R.string.progresso_diario),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -195,8 +214,8 @@ fun TelaDashboard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "INICIAR ORAÇÃO COM MODO FOCO",
-                            fontSize = 16.sp,
+                            text = stringResource(R.string.iniciar_oracao_modo_foco),
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -223,9 +242,10 @@ fun TelaDashboard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "🔔 TESTAR NOTIFICAÇÃO COM BOTÃO ATIVO",
+                            text = stringResource(R.string.testar_notificacao),
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary
+                            color = MaterialTheme.colorScheme.secondary,
+                            fontSize = 12.sp
                         )
                     }
 
@@ -233,7 +253,7 @@ fun TelaDashboard(
 
                     // Seção de Horários Agendados
                     Text(
-                        text = "Horários Agendados",
+                        text = stringResource(R.string.horarios_agendados),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -287,8 +307,9 @@ fun TelaDashboard(
                         Icon(Icons.Default.MenuBook, contentDescription = "Temas")
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Gerenciar Temas e Direcionamentos (${estadoUi.temasAtivos.size} ativos)",
-                            fontWeight = FontWeight.Bold
+                            text = stringResource(R.string.gerenciar_temas, estadoUi.temasAtivos.size),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
                         )
                     }
 
@@ -296,7 +317,7 @@ fun TelaDashboard(
 
                     // Histórico de Sessões Recentes
                     Text(
-                        text = "Histórico Recente de Oração",
+                        text = stringResource(R.string.historico_recente),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -304,7 +325,7 @@ fun TelaDashboard(
 
                     if (estadoUi.sessoesRecentes.isEmpty()) {
                         Text(
-                            text = "Nenhuma sessão registrada ainda. Inicie sua primeira oração!",
+                            text = stringResource(R.string.nenhuma_sessao),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 8.dp)

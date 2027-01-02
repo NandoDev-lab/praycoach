@@ -31,19 +31,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nandohypesoft.praycoach.R
+import com.nandohypesoft.praycoach.servicos.GerenciadorIdioma
 
 /**
- * Tela principal do Onboarding / Questionário e Relatório de Progressão com insets de barra de status ajustados.
+ * Tela principal do Onboarding / Questionário e Relatório de Progressão com insets e seletor de idioma.
  */
 @Composable
 fun TelaOnboarding(
@@ -51,6 +56,8 @@ fun TelaOnboarding(
     aoConcluirOnboarding: () -> Unit
 ) {
     val estadoUi by viewModel.estadoUi.collectAsState()
+    val contexto = LocalContext.current
+    val idiomaAtual = GerenciadorIdioma.obterIdiomaAtual(contexto)
     val totalEtapas = 6
     val progresso = (estadoUi.etapaAtual + 1) / totalEtapas.toFloat()
 
@@ -64,19 +71,36 @@ fun TelaOnboarding(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    if (estadoUi.etapaAtual > 0) {
-                        IconButton(onClick = { viewModel.voltarEtapa() }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Voltar")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (estadoUi.etapaAtual > 0) {
+                            IconButton(onClick = { viewModel.voltarEtapa() }) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = "Voltar")
+                            }
                         }
+                        Text(
+                            text = "Configuração do Pray Coach",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
                     }
-                    Text(
-                        text = "Configuração do Pray Coach",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 8.dp)
-                    )
+
+                    // Botão Ativador / Seletor de Idioma (🌐 PT / EN)
+                    TextButton(
+                        onClick = {
+                            val novoIdioma = if (idiomaAtual == "en") "pt-BR" else "en"
+                            GerenciadorIdioma.alterarIdioma(contexto, novoIdioma)
+                        }
+                    ) {
+                        Text(
+                            text = if (idiomaAtual == "en") "🌐 EN" else "🌐 PT",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 LinearProgressIndicator(
@@ -151,7 +175,7 @@ fun TelaOnboarding(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
-                            text = "Avançar",
+                            text = stringResource(R.string.avancar),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -170,7 +194,7 @@ private fun EtapaBoasVindasENome(
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "Bem-vindo ao Pray Coach 🙏",
+            text = stringResource(R.string.boas_vindas),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
@@ -178,7 +202,7 @@ private fun EtapaBoasVindasENome(
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "Seu treinador pessoal para desenvolver o hábito diário de oração focada, sem distrações do celular.",
+            text = stringResource(R.string.subtitulo_boas_vindas),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -187,7 +211,7 @@ private fun EtapaBoasVindasENome(
         OutlinedTextField(
             value = nome,
             onValueChange = aoMudarNome,
-            label = { Text("Como gostaria de ser chamado?") },
+            label = { Text(stringResource(R.string.qual_seu_nome)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(12.dp)
@@ -211,12 +235,12 @@ private fun EtapaQuestionarioObjetivos(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Quais são seus objetivos principais?",
+            text = stringResource(R.string.objetivos_titulo),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Selecione todas as opções que se aplicam a você:",
+            text = stringResource(R.string.objetivos_subtitulo),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 16.dp)
@@ -276,12 +300,12 @@ private fun EtapaQuestionarioMomentosEAreas(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Momentos de Preferência",
+            text = stringResource(R.string.momentos_titulo),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Qual o melhor período para suas orações?",
+            text = stringResource(R.string.momentos_subtitulo),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp)
@@ -306,12 +330,12 @@ private fun EtapaQuestionarioMomentosEAreas(
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "Áreas de Foco",
+            text = stringResource(R.string.areas_foco_titulo),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Quais temas deseja priorizar no início?",
+            text = stringResource(R.string.areas_foco_subtitulo),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp)
@@ -353,7 +377,7 @@ private fun EtapaProgressaoETempo(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Meta Diária e Plano de Progressão",
+            text = stringResource(R.string.meta_diaria_titulo),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
@@ -533,7 +557,7 @@ private fun EtapaHorariosEPermissoes(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Horários das Notificações",
+            text = stringResource(R.string.horarios_notificacao_titulo),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
@@ -569,13 +593,13 @@ private fun EtapaRelatorioEConfirmacao(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Relatório e Perspectiva de Progresso 📊",
+            text = stringResource(R.string.relatorio_titulo),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Confira o resumo das suas escolhas e a projeção de tempo adicional com o Pray Coach:",
+            text = stringResource(R.string.relatorio_subtitulo),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 16.dp)
@@ -589,7 +613,7 @@ private fun EtapaRelatorioEConfirmacao(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "📋 Suas Escolhas:",
+                    text = stringResource(R.string.suas_escolhas),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -621,7 +645,7 @@ private fun EtapaRelatorioEConfirmacao(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Perspectiva de Progresso de Oração",
+                        text = stringResource(R.string.perspectiva_progresso),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onTertiaryContainer
@@ -676,7 +700,7 @@ private fun EtapaRelatorioEConfirmacao(
             Icon(Icons.Default.PlayArrow, contentDescription = "Iniciar")
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "COMEÇAR AGORA O PLANO DE ORAÇÃO?",
+                text = stringResource(R.string.comecar_plano),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )
