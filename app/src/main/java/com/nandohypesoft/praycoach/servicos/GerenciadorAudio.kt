@@ -2,21 +2,27 @@ package com.nandohypesoft.praycoach.servicos
 
 import android.content.Context
 import android.media.AudioManager
-import android.media.ToneGenerator
 import android.media.MediaPlayer
+import android.media.ToneGenerator
 import android.net.Uri
+import android.provider.OpenableColumns
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Gerenciador responsável por emitir bips sonoros em trocas de tema e tocar música de fundo durante a oração.
+ * Gerenciador responsável por emitir bips sonoros e reproduzir músicas personalizadas do armazenamento interno.
  */
 object GerenciadorAudio {
 
     private var toneGenerator: ToneGenerator? = null
     private var mediaPlayerMusicaFundo: MediaPlayer? = null
+
+    var uriMusicaSelecionada: Uri? = null
+        private set
+    var nomeMusicaSelecionada: String = ""
+        private set
     var musicaFundoAtiva: Boolean = false
         private set
 
@@ -55,19 +61,36 @@ object GerenciadorAudio {
     }
 
     /**
-     * Inicia a reprodução da faixa de música de fundo suave para oração.
+     * Define o arquivo de áudio selecionado pelo usuário do armazenamento interno.
+     */
+    fun definirMusicaCustomizada(contexto: Context, uri: Uri) {
+        try {
+            // Solicita permissão persistente de leitura da URI selecionada
+            val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+            contexto.contentResolver.takePersistableUriPermission(uri, flags)
+        } catch (e: Exception) {
+            // Ignora se não for persistente
+        }
+
+        uriMusicaSelecionada = uri
+        nomeMusicaSelecionada = extrairNomeDoArquivo(contexto, uri)
+    }
+
+    /**
+     * Inicia a reprodução da música de fundo personalizada selecionada do armazenamento interno.
      */
     fun iniciarMusicaFundo(contexto: Context) {
         pararMusicaFundo()
+        val uri = uriMusicaSelecionada ?: return
+
         try {
-            // Utiliza um som ambiente suave gerado pelo sistema
-            mediaPlayerMusicaFundo = MediaPlayer.create(contexto, android.provider.Settings.System.DEFAULT_RINGTONE_URI)
-            if (mediaPlayerMusicaFundo == null) {
-                mediaPlayerMusicaFundo = MediaPlayer.create(contexto, android.provider.Settings.System.DEFAULT_NOTIFICATION_URI)
+            mediaPlayerMusicaFundo = MediaPlayer().apply {
+                setDataSource(contexto, uri)
+                isLooping = true
+                setVolume(0.35f, 0.35f)
+                prepare()
+                start()
             }
-            mediaPlayerMusicaFundo?.isLooping = true
-            mediaPlayerMusicaFundo?.setVolume(0.25f, 0.25f)
-            mediaPlayerMusicaFundo?.start()
             musicaFundoAtiva = true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -102,5 +125,28 @@ object GerenciadorAudio {
             iniciarMusicaFundo(contexto)
         }
         return musicaFundoAtiva
+    }
+
+    private fun extrairNomeDoArquivo(contexto: Context, uri: Uri): String {
+        var resultado: String? = null
+        if (uri.scheme == "content") {
+            val cursor = contexto.contentResolver.query(uri, null, null, null, null)
+            cursor?.use {
+                if (it.moveToFirst()) {
+                    val idx = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx != -1) {
+                        resultado = it.getString(idx)
+                    }
+                }
+            }
+        }
+        if (resultado == null) {
+            resultado = uri.path
+            val cut = resultado?.lastIndexOf('/') ?: -1
+            if (cut != -1) {
+                resultado = resultado?.substring(cut + 1)
+            }
+        }
+        return resultado ?: "Áudio de Oração"
     }
 }

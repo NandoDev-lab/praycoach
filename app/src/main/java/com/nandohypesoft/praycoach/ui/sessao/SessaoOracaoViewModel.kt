@@ -2,6 +2,7 @@ package com.nandohypesoft.praycoach.ui.sessao
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -37,7 +38,7 @@ val TEMAS_PADRAO_FALLBACK = listOf(
 )
 
 /**
- * Estado da tela de Sessão de Oração Focada com Temas Divididos por Cores e Controle de Áudio.
+ * Estado da tela de Sessão de Oração Focada com Temas Divididos por Cores e Áudio do Dispositivo.
  */
 data class EstadoSessaoOracao(
     val duracaoMinutos: Int = 15,
@@ -51,6 +52,7 @@ data class EstadoSessaoOracao(
     val listaTemasDisponiveis: List<TemaOracao> = emptyList(),
     val horariosAgendados: String = "05:00,12:30,19:30",
     val musicaFundoAtiva: Boolean = false,
+    val nomeMusicaSelecionada: String = "",
     val observacoes: String = ""
 ) {
     val segundsDecorridos: Int
@@ -70,7 +72,7 @@ data class EstadoSessaoOracao(
 }
 
 /**
- * ViewModel que controla a sessão de oração, sons de bips e pré-carregamento de anúncios.
+ * ViewModel que controla o ciclo de vida, seleção de áudio interno e cronômetro colorido.
  */
 class SessaoOracaoViewModel(
     private val repositorioOracao: RepositorioOracao
@@ -113,7 +115,8 @@ class SessaoOracaoViewModel(
                         temasSelecionados = temasIniciais,
                         segmentosTemas = segmentos,
                         temaAtualEmExecucao = temaAtual,
-                        horariosAgendados = horarios
+                        horariosAgendados = horarios,
+                        nomeMusicaSelecionada = GerenciadorAudio.nomeMusicaSelecionada
                     )
                 }
             }
@@ -169,6 +172,16 @@ class SessaoOracaoViewModel(
                 temasSelecionados = listaNova,
                 segmentosTemas = segmentos,
                 temaAtualEmExecucao = temaAtual
+            )
+        }
+    }
+
+    fun definirMusicaDoArmazenamento(contexto: Context, uri: Uri) {
+        GerenciadorAudio.definirMusicaCustomizada(contexto, uri)
+        _estadoUi.update {
+            it.copy(
+                nomeMusicaSelecionada = GerenciadorAudio.nomeMusicaSelecionada,
+                musicaFundoAtiva = false
             )
         }
     }
@@ -262,6 +275,11 @@ class SessaoOracaoViewModel(
         // Pré-carrega o anúncio AdMob antecipadamente
         GerenciadorAnuncios.preCarregarAnuncio(contexto)
 
+        // Se uma música de fundo tiver sido selecionada do armazenamento, inicia a reprodução
+        if (GerenciadorAudio.uriMusicaSelecionada != null) {
+            GerenciadorAudio.iniciarMusicaFundo(contexto)
+        }
+
         val intentServico = Intent(contexto, ServicoModoFoco::class.java).apply {
             putExtra("EXTRA_DURACAO_MINUTOS", duracaoFinalMinutos)
             putExtra("EXTRA_ID_TEMA", temaAtual?.tema?.id ?: -1L)
@@ -282,7 +300,8 @@ class SessaoOracaoViewModel(
                 tempoRestanteSegundos = tempoTotalSeg,
                 temasSelecionados = temasUso,
                 segmentosTemas = segmentos,
-                temaAtualEmExecucao = temaAtual
+                temaAtualEmExecucao = temaAtual,
+                musicaFundoAtiva = GerenciadorAudio.musicaFundoAtiva
             )
         }
     }

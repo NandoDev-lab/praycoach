@@ -1,7 +1,10 @@
 package com.nandohypesoft.praycoach.ui.sessao
 
 import android.app.Activity
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MusicOff
@@ -55,7 +59,7 @@ import com.nandohypesoft.praycoach.ui.sessao.componentes.CronometroMultiColorido
 import com.nandohypesoft.praycoach.ui.sessao.componentes.DialogoMonetizacaoOpcional
 
 /**
- * Tela da Sessão de Oração Focada com Cronômetro Multi-Colorido, Música de Fundo e Fixação de Tela.
+ * Tela da Sessão de Oração Focada com Cronômetro Multi-Colorido, Música de Fundo do Armazenamento Interno e Fixação de Tela.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,6 +73,15 @@ fun TelaSessaoOracao(
     val contexto = LocalContext.current
     val temaAtual = estadoUi.temaAtualEmExecucao?.tema
     var exibindoModalMonetizacao by remember { mutableStateOf(false) }
+
+    // Launcher do File Picker do Android para selecionar música do armazenamento interno
+    val lancarSeletorAudio = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.definirMusicaDoArmazenamento(contexto, uri)
+        }
+    }
 
     // Intercepta e desativa o botão Voltar durante a oração ativa
     BackHandler(enabled = estadoUi.emAndamento) {}
@@ -164,25 +177,55 @@ fun TelaSessaoOracao(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Botão para Alternar Música de Fundo
-                    OutlinedButton(
-                        onClick = { viewModel.alternarMusicaFundo(contexto) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (estadoUi.musicaFundoAtiva) Icons.Default.MusicNote else Icons.Default.MusicOff,
-                            contentDescription = "Música de Fundo",
-                            tint = if (estadoUi.musicaFundoAtiva) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (estadoUi.musicaFundoAtiva) "🎵 Música de Fundo: ATIVA" else "🔇 Música de Fundo: DESATIVADA",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
-                        )
+                    // Seção de Seleção e Controle de Música do Armazenamento Interno
+                    if (!estadoUi.emAndamento && !estadoUi.concluida) {
+                        OutlinedButton(
+                            onClick = { lancarSeletorAudio.launch("audio/*") },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.FolderOpen, contentDescription = "Escolher Áudio")
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (estadoUi.nomeMusicaSelecionada.isNotBlank())
+                                    "🎵 Alterar Música: ${estadoUi.nomeMusicaSelecionada}"
+                                else
+                                    "📁 ESCOLHER MÚSICA DO DISPOSITIVO",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                maxLines = 1
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+
+                    // Botão para Ativar/Desativar Música de Fundo
+                    if (estadoUi.nomeMusicaSelecionada.isNotBlank() || estadoUi.emAndamento) {
+                        OutlinedButton(
+                            onClick = { viewModel.alternarMusicaFundo(contexto) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (estadoUi.musicaFundoAtiva) Icons.Default.MusicNote else Icons.Default.MusicOff,
+                                contentDescription = "Música de Fundo",
+                                tint = if (estadoUi.musicaFundoAtiva) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (estadoUi.musicaFundoAtiva)
+                                    "🎵 Música: ATIVA (${estadoUi.nomeMusicaSelecionada.ifBlank { "Áudio Selecionado" }})"
+                                else
+                                    "🔇 Música de Fundo: DESATIVADA",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                maxLines = 1
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
